@@ -30,6 +30,7 @@ function host(t, options = {}) {
   vm.runInNewContext(fs.readFileSync(require.resolve('../src/extension.js'),'utf8'), {
     module, require: name => {
       if (name === 'vscode') return vscode;
+      if (name === './gui-loader') return {createGuiLoader: () => options.loader};
       if (name === './patcher' && options.patcher) return options.patcher;
       return localRequire(name);
     },

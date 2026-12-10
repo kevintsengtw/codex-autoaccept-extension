@@ -5,12 +5,14 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
+const {registerHooks} = require('node:module');
 const {Terminal} = require('@xterm/headless');
 const {detect, isCodexCommand} = require('../src/detector');
 const {evaluate} = require('../src/policy');
 const {decision} = require('../src/gui-decision');
 const {readSettings} = require('../src/settings');
 const patcher = require('../src/patcher');
+const {createGuiLoader} = require('../src/gui-loader');
 const opts = {enabled: true, guiEnabled: true, approveFileChanges: true, dryRun: false, denyPatterns: [], allowPatterns: []};
 const prompt = command => `Would you like to run the following command?\n\n $ ${command}\n\n› 1. Yes, proceed (y)\n  2. Yes, and don't ask again (p)\n  3. No, and tell Codex what to do differently (esc)\n\nPress enter to confirm or esc to cancel`;
 
@@ -172,6 +174,44 @@ test('renaming or reordering observers preserves the verified dispatch and reply
     'this.input.observeServerRequest(e);this.trace.observeServerRequest(e),this.metrics.observeServerRequest(e);'
   );
   assert.match(patcher.patchedSource(changed), /markLoaded\(__filename\)/);
+});
+test('the load hook follows the registered Codex install and ignores leftovers from older files', {skip: !registerHooks}, t => {
+  const older = fixture(t, 'e');
+  const newer = fixture(t, 't');
+  const oldFile = fs.realpathSync(path.join(older.root, 'out/extension.js'));
+  const newFile = fs.realpathSync(path.join(newer.root, 'out/extension.js'));
+  const runtime = fs.realpathSync(newer.runtime);
+  fs.writeFileSync(runtime, 'let entry;module.exports={decide:()=>null,markLoaded:value=>entry=value,loadedFrom:()=>entry};');
+  fs.writeFileSync(newFile + '.codex-autoaccept-original', older.source);
+  let selected = {extensionPath: older.root, packageJSON: {main: './out/extension.js', version: 'old'}};
+  const loader = createGuiLoader(runtime, () => selected, () => true);
+  t.after(() => {
+    loader.dispose();
+    delete require.cache[oldFile];
+    delete require.cache[newFile];
+    delete require.cache[runtime];
+  });
+  assert.throws(() => patcher.install(newer.root, runtime), /refusing to overwrite/);
+  require(oldFile);
+  assert.equal(loader.loadedState(older.root), 'ready');
+  selected = {extensionPath: newer.root, packageJSON: {main: './out/extension.js', version: 'new'}};
+  require(newFile);
+  assert.equal(loader.loadedState(newer.root), 'ready');
+  assert.equal(fs.readFileSync(newFile, 'utf8'), newer.source);
+  assert.equal(fs.readFileSync(newFile + '.codex-autoaccept-original', 'utf8'), older.source);
+  assert.equal(fs.existsSync(path.join(newer.root, 'out/codex-autoaccept-runtime.cjs')), false);
+});
+test('the load hook verifies an existing disk patch before using its original source', t => {
+  const {root, source, runtime} = fixture(t);
+  const file = path.join(root, 'out/extension.js');
+  patcher.install(root, runtime);
+  const installed = fs.readFileSync(file, 'utf8');
+  const loaded = patcher.sourceForLoad(root, installed, runtime);
+  assert.equal(loaded.split(patcher.MARKER).length, 2);
+  assert.ok(loaded.includes('require(' + JSON.stringify(runtime) + ')'));
+  assert.equal(fs.readFileSync(file, 'utf8'), installed);
+  fs.writeFileSync(file + '.codex-autoaccept-original', source + '\n// changed');
+  assert.throws(() => patcher.sourceForLoad(root, installed, runtime), /backup changed/);
 });
 test('malformed user configuration disables approval instead of coercing truthy values', () => {
   for (const values of [{enabled:'false'}, {enabled:true,terminalRows:0}, {enabled:true,denyPatterns:[true]}]) {

@@ -4,6 +4,7 @@ const {Terminal: HeadlessTerminal} = require('@xterm/headless');
 const {readSettings, readEnabled} = require('./settings');
 const {detect, isCodexCommand} = require('./detector');
 const patcher = require('./patcher');
+const {createGuiLoader} = require('./gui-loader');
 const GUI_CHECK_INTERVAL = 3000;
 const TRANSIENT_INSTALL_ERRORS = new Set(['ENOENT', 'EEXIST', 'EACCES', 'EPERM', 'EBUSY']);
 
@@ -30,41 +31,50 @@ function activate(context) {
     else if (showGui && guiReady) status.text += ' (GUI READY)';
     status.tooltip = [
       s.configurationError && `Invalid settings: ${s.configurationError}. Automatic approvals are paused.`,
-      showGui && (guiError || (guiReloadPath && 'Reload Window to load the repaired Codex GUI integration.')),
+      showGui && (guiError || (guiReloadPath && 'Reload Window to load the Codex GUI integration.')),
       'Click to toggle. CLI requires shell integration and a newly started codex command.'
     ].filter(Boolean).join(' ');
     status.command = 'codexAutoAccept.toggle'; status.show();
   };
+  const getCodex = () => vscode.extensions.getExtension('openai.chatgpt');
   const codexExtension = () => {
-    const ext = vscode.extensions.getExtension('openai.chatgpt');
+    const ext = getCodex();
     if (!ext) throw Error('Codex extension openai.chatgpt is not installed in this extension host.');
     return ext;
   };
   const runtime = path.join(context.extensionPath, 'dist/gui-runtime.js');
+  const guiEnabled = () => context.globalState.get('guiInstalled') !== false;
+  const loader = createGuiLoader(runtime, getCodex, () => {
+    const s = settings();
+    return vscode.workspace.isTrusted && s.guiEnabled && !s.configurationError && guiEnabled();
+  });
+  if (loader) context.subscriptions.push(loader);
   async function installGui(interactive) {
-    const ext = vscode.extensions.getExtension('openai.chatgpt');
+    const ext = getCodex();
     const s = settings();
     if (!interactive && (!s.enabled || !s.guiEnabled || s.configurationError || !vscode.workspace.isTrusted
-      || context.globalState.get('guiInstalled') === false || !ext)) return;
+      || !guiEnabled() || !ext)) return;
     const version = ext?.packageJSON.version;
     try {
       if (!ext) throw Error('Codex extension openai.chatgpt is not installed in this extension host.');
       const root = ext.extensionPath;
       const sameExtension = guiCheck?.root === root && guiCheck.version === version;
       if (!sameExtension) guiReloadPath = undefined;
-      const stamp = patcher.fingerprint(root);
+      const loadError = loader?.getError(ext);
+      const stamp = loader ? loadError?.message ?? '' : patcher.fingerprint(root);
       const sameFiles = sameExtension && guiCheck.stamp === stamp;
       const retry = sameFiles && guiCheck.retryAt && Date.now() >= guiCheck.retryAt;
       let result;
       if (interactive || !sameFiles || retry) {
         guiCheck = {root, version, stamp, failures: sameFiles ? guiCheck.failures : 0, retryAt: 0};
-        result = patcher.install(root, runtime);
-        guiCheck.stamp = patcher.fingerprint(root);
+        if (loadError) throw loadError;
+        result = loader ? 'prepared for in-memory loading' : patcher.install(root, runtime);
+        if (!loader) guiCheck.stamp = patcher.fingerprint(root);
         guiCheck.failures = 0;
         guiError = undefined;
         say(`GUI integration ${result} for Codex ${version}.`);
       } else if (guiError) return;
-      const loaded = patcher.loadedState(root);
+      const loaded = (loader ?? patcher).loadedState(root);
       const stale = loaded === 'stale' || (loaded === 'not loaded' && ext.isActive)
         || (loaded === 'ready' && result === 'runtime updated');
       const notifyReload = stale && guiReloadPath !== root;
@@ -215,7 +225,7 @@ function activate(context) {
       void installGui(false);
     }),
     vscode.extensions.onDidChange(() => {
-      if (!vscode.extensions.getExtension('openai.chatgpt')) {
+      if (!getCodex()) {
         guiCheck = undefined;
         guiReloadPath = undefined;
         guiReady = false;
@@ -232,6 +242,6 @@ function activate(context) {
   update();
   // VS Code activates the wildcard extension before sending onStartupFinished to Codex.
   void installGui(false);
-  return {guiAllowed: () => !guiError && context.globalState.get('guiInstalled') !== false};
+  return {guiAllowed: () => !guiError && guiEnabled() && !loader?.getError(getCodex())};
 }
 module.exports = {activate};

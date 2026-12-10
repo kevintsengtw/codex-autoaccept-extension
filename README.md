@@ -4,7 +4,7 @@
 
 適用於仍提供「允許一次」核准流程的環境。工具不修改 Codex 的 `config.toml`、sandbox、approval policy 或企業 managed requirements；政策直接禁止且沒有可核准提示的操作，不會因此變成可執行。
 
-> **0.1.4 會檢查 Codex 的 GUI 整合是否已在目前視窗載入。** Codex 更新後會自動檢查並修復相容的整合。若目前視窗還在執行舊程式，會顯示 **GUI RELOAD** 並提供重新載入按鈕。
+> **0.1.5 支援 Codex 26.1204.51411。** 在支援模組載入掛鉤的 VS Code 中，Auto-Accept 會在 Codex 載入時於記憶體中套用整合，讓相容的更新可直接使用新檔案。若 Codex 已先載入，**GUI RELOAD** 會提供重新載入按鈕。
 
 ## 成品下載與驗證狀態
 
@@ -12,7 +12,7 @@
 
 | 成品 | 版本 | 用途 |
 | --- | --- | --- |
-| [codex-autoaccept-0.1.4.vsix](artifacts/codex-autoaccept-0.1.4.vsix) | 0.1.4 | VS Code 擴充套件 |
+| [codex-autoaccept-0.1.5.vsix](artifacts/codex-autoaccept-0.1.5.vsix) | 0.1.5 | VS Code 擴充套件 |
 | [codex-autoaccept-cli-windows-0.1.16.zip](artifacts/codex-autoaccept-cli-windows-0.1.16.zip) | 0.1.16 | Windows Terminal 獨立 CLI 測試版 |
 | [codex-uia-probe-windows-0.2.2.zip](artifacts/codex-uia-probe-windows-0.2.2.zip) | 0.2.2 | Windows 桌面 App：UIA 探測、手動單次與控制台 ON／OFF 工具；[操作指南](docs/CODEX_UIA_PROBE_WINDOWS.md) |
 | [SHA256SUMS](artifacts/SHA256SUMS) | — | 成品雜湊值 |
@@ -21,8 +21,8 @@ VS Code 版與 Windows CLI 包裝器分別版本化，兩個開關互不連動�
 
 | 情境 | 驗證狀態 |
 | --- | --- |
-| 公司電腦：VS Code Codex 側邊欄 | 使用者確認 0.1.4 可正常自動核准 |
-| macOS：VS Code 1.147.0／Codex 26.1120.50957 | 0.1.4 在隔離的 Extension Host 通過重載後的單次核准及原檔覆寫後的自動修復測試 |
+| 公司電腦：VS Code Codex 側邊欄 | 使用者確認 0.1.5 可正常自動核准 |
+| macOS：VS Code 1.150.0／Codex 26.1204.51411 | 0.1.5 在隔離的 Extension Host 通過單次核准、遺留舊備份和切換 OFF 的測試 |
 | VS Code 整合終端機 Codex CLI | 自動化測試通過，實際公司環境端到端測試待驗證 |
 | Windows Terminal Codex CLI | 使用者確認 0.1.0 可自動核准但偶爾漏辨識；0.1.1 修正持續重繪與折行，Windows 實測待回報 |
 | Codex 桌面 App | 公司一般權限、App `26.803.81509`：唯讀探測與手動 Invoke 已成功；使用者已確認 0.2.1 只按一次 O 即連續三次自動核准、保持 ON，按 F 停止 |
@@ -87,11 +87,11 @@ R13 保留 R12 的預設節點上限 3000→6000→10000 完整重掃與重驗�
 - 已安裝並可正常使用官方 Codex 擴充套件，ID：`openai.chatgpt`。
 - 開啟信任的本機 workspace；Restricted Mode 不會自動核准。
 - 本套件與官方 Codex 必須位於相同 extension host。Remote SSH、WSL、Dev Containers 需特別確認安裝位置，尚未完成端到端驗證。
-- 已核對官方 Codex `26.1111.21308`、`26.1117.31558`、`26.1117.41037`、`26.1120.41243`、`26.1120.50957` 的 GUI 整合位置。未知程式結構會保留人工核准。
+- 已核對官方 Codex `26.1204.51411` 的 GUI 整合位置。歷次測試版本見 [VS Code 驗證說明](docs/VERIFICATION.md)。未知程式結構會保留人工核准。
 
-### 安裝或升級 0.1.4
+### 安裝或升級 0.1.5
 
-1. 在 VS Code 的擴充功能面板按 `…` → **Install from VSIX…／從 VSIX 安裝…**，選取 `codex-autoaccept-0.1.4.vsix`。
+1. 在 VS Code 的擴充功能面板按 `…` → **Install from VSIX…／從 VSIX 安裝…**，選取 `codex-autoaccept-0.1.5.vsix`。
 2. 重新載入 VS Code，並開啟信任的工作區。
 3. 確認右下角顯示 **Codex Auto-Accept: ON**。如為 OFF，點擊切到 ON。
 4. 如果顯示 **GUI RELOAD**，按通知上的 **Reload Window**，或執行 `Developer: Reload Window`。
@@ -103,8 +103,8 @@ R13 保留 R12 的預設節點上限 3000→6000→10000 完整重掃與重驗�
 - 點右下角開關切換 ON／OFF；設定儲存後立即刷新。
 - `OFF`：保留人工核准。`ON`：依規則自動核准。`DRY RUN`：只記錄決策。`SETTINGS ERROR`：設定格式錯誤，自動核准暫停。
 - 狀態列括號中的數字是本次 extension host 執行期間的 **CLI** 自動送鍵次數；GUI 核准請看 GUI log。
-- 更新本套件後重新載入視窗。0.1.4 會嘗試在 Codex 啟動前套用 GUI 整合，並持續檢查版本與檔案。若更新程式把檔案覆寫為已驗證的原始內容，Auto-Accept 會自動重新套用。
-- **GUI READY** 表示目前視窗已載入整合。**GUI RELOAD** 表示磁碟上的整合已就緒，請按提示重新載入。**GUI ERROR** 表示整合失敗，輸出頻道 **Codex Auto-Accept** 會列出版本和原因。
+- 更新本套件後重新載入視窗。0.1.5 會在支援模組載入掛鉤的 VS Code 中，對登錄的 Codex 版本直接套用記憶體整合。較舊的 Extension Host 會沿用磁碟修補方式。
+- **GUI READY** 表示目前視窗已載入整合。**GUI RELOAD** 表示目前視窗須重新載入才能套用整合。**GUI ERROR** 表示整合失敗，輸出頻道 **Codex Auto-Accept** 會列出版本和原因。
 - 開關寫入失敗時會顯示原因並保留實際儲存狀態，快速連點會依序處理。
 
 ## VS Code 設定
@@ -244,15 +244,15 @@ Codex 自己的參數必須放在 `--` 後：
 
 ## GUI 原理、相容性與排除問題
 
-VS Code 未提供本套件可用的跨擴充套件 Webview DOM 核准控制 API。本版在本機修補官方 `openai.chatgpt/out/extension.js`：在 app-server 核准請求分派給 UI 前套用規則，回傳一次性的核准結果。**不靠「Allow once／允許一次」按鈕文字，因此 GUI 不限定英文。**
+整合會在 app-server 核准請求分派給 UI 前套用規則，回傳一次性的核准結果，因此不受「Allow once／允許一次」的語言影響。0.1.5 優先在載入 `openai.chatgpt/out/extension.js` 時於記憶體中套用整合，官方檔案可照常由 VS Code 更新。
 
 支援 `item/commandExecution/requestApproval`、`item/fileChange/requestApproval`，以及舊版 `execCommandApproval`、`applyPatchApproval`。不自動回答使用者問題、MCP elicitation 或其他額外 permissions。即使 ON，未支援的請求與被規則排除的操作仍會出現人工核准。
 
-0.1.2 修正新版 Codex 變更內部變數名稱後，舊版無法定位核准請求分派程式碼的問題。安裝時會檢查請求分派和回覆的程式結構，確認唯一修補位置及 JavaScript 語法，並保留原檔備份與 SHA-256 雜湊。若遇到不支援的結構或檔案雜湊不符，會拒絕寫入。
+套用整合前會檢查請求分派及回覆的程式結構。若官方檔案仍有先前版本的修補，載入前會核對原檔備份與 SHA-256。採用磁碟修補的舊版 Extension Host 也會保留備份，遇到未知結構或雜湊不符時會保留人工核准。
 
 | 現象 | 檢查方式 |
 | --- | --- |
-| ON 但仍顯示「允許一次」 | 確認已安裝 0.1.4。若顯示 GUI RELOAD，請重新載入。若顯示 GUI ERROR，查看 Codex Auto-Accept 輸出頻道 |
+| ON 但仍顯示「允許一次」 | 確認已安裝 0.1.5。若顯示 GUI RELOAD，請重新載入。若顯示 GUI ERROR，查看 Codex Auto-Accept 輸出頻道 |
 | `Unsupported ... bundle/layout` | 在 Codex Auto-Accept 輸出頻道查看官方 Codex 版本及安裝錯誤 |
 | GUI 安裝權限錯誤 | 查看實際錯誤；本套件需要能寫入該官方擴充套件目錄 |
 | `SETTINGS ERROR` | 修正使用者設定中的型別、尺寸或 regex |
@@ -265,7 +265,7 @@ VS Code 未提供本套件可用的跨擴充套件 Webview DOM 核准控制 API�
 
 ## 停用、還原與移除
 
-VS Code：先切 OFF → 執行 **Codex Auto-Accept: Restore Original Codex Extension** → 重新載入 → 解除安裝。還原前會核對 hash；若被其他工具修改而拒絕還原，可重新安裝官方 Codex 取得原檔。只停用或解除安裝本套件會停止自動核准，但修補和備份仍留在磁碟，完整清除需先還原。
+VS Code：先切 OFF → 執行 **Codex Auto-Accept: Restore Original Codex Extension** → 重新載入 → 解除安裝。還原命令會停用 GUI 整合，並清除可驗證的舊磁碟修補。若被其他工具修改而拒絕還原，可重新安裝官方 Codex 取得原檔。
 
 Windows CLI：退出包裝器後刪除解壓縮目錄；如需清 log，另刪 `%LOCALAPPDATA%\CodexAutoAccept`。不需還原 Codex 安裝。
 
@@ -280,7 +280,7 @@ npm test
 npm run package
 ```
 
-`npm run package` 會先 build 再產出 VSIX；Windows PowerShell 可使用 `npm.cmd`。建置 VSIX 不會修改本機官方 Codex bundle，GUI 修補由使用者執行整合命令觸發。
+`npm run package` 會先 build 再產出 VSIX；Windows PowerShell 可使用 `npm.cmd`。建置程序從本專案原始碼產生套件。
 
 獨立 CLI：
 

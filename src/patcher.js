@@ -18,18 +18,35 @@ function paths(root) {
   if (pkg.publisher !== 'openai' || pkg.name !== 'chatgpt' || pkg.main !== './out/extension.js') throw Error('Unsupported Codex extension layout.');
   return files(root);
 }
-function patchedSource(source) {
+function hasMarker(source) {
+  return source.includes(MARKER) || source.includes(LEGACY_MARKER);
+}
+function patchedSource(source, runtime = './' + HELPER) {
   const routes = Array.from(source.matchAll(REQUEST_ROUTE));
-  if (source.includes(MARKER) || source.includes(LEGACY_MARKER) || routes.length !== 1 || !RESPONSE_SENDER.test(source)) throw Error('Unsupported or already modified Codex bundle. No patch applied.');
+  if (hasMarker(source) || routes.length !== 1 || !RESPONSE_SENDER.test(source)) throw Error('Unsupported or already modified Codex bundle. No patch applied.');
   const route = routes[0];
   const {before, request} = route.groups;
   const index = route.index + before.length;
-  const inject = `${MARKER}try{let __caa=require("./${HELPER}").decide(${request});if(__caa){this.sendResponse(${request}.id,__caa);return{routeKind:"request",method:${request}.method}}}catch{};`;
+  const specifier = JSON.stringify(runtime);
+  const inject = `${MARKER}try{let __caa=require(${specifier}).decide(${request});if(__caa){this.sendResponse(${request}.id,__caa);return{routeKind:"request",method:${request}.method}}}catch{};`;
   // Record execution of this bundle in the current extension host, independently of disk state.
-  const announce = `\n;try{require("./${HELPER}").markLoaded(__filename)}catch{};\n`;
+  const announce = `\n;try{require(${specifier}).markLoaded(__filename)}catch{};\n`;
   const updated = source.slice(0, index) + inject + source.slice(index) + announce;
   new vm.Script(updated); // Parse before writing anything.
   return updated;
+}
+function sourceForLoad(root, source, runtime) {
+  const p = paths(root);
+  if (hasMarker(source)) {
+    const meta = JSON.parse(fs.readFileSync(p.meta, 'utf8'));
+    const original = fs.readFileSync(p.backup, 'utf8');
+    const sourceHash = hash(source);
+    if ((sourceHash !== meta.patched && sourceHash !== meta.previousPatched) || hash(original) !== meta.original) {
+      throw Error('Legacy Codex patch or backup changed; refusing to integrate it.');
+    }
+    source = original;
+  }
+  return patchedSource(source, runtime);
 }
 function atomicWrite(file, data) {
   const tmp = file + '.tmp-' + crypto.randomUUID();
@@ -88,11 +105,12 @@ function fingerprint(root) {
     return stat ? `${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}` : '';
   }).join('|');
 }
-function loadedState(root) {
+function loadedState(root, runtime) {
   const {file, helper} = files(root);
   const entry = fs.existsSync(file) ? fs.realpathSync(file) : file;
-  const cachedHelper = fs.existsSync(helper) ? require.cache[fs.realpathSync(helper)] : undefined;
+  const runtimeFile = runtime ?? helper;
+  const cachedHelper = fs.existsSync(runtimeFile) ? require.cache[fs.realpathSync(runtimeFile)] : undefined;
   if (cachedHelper?.exports?.loadedFrom?.() === entry) return 'ready';
   return require.cache[entry] ? 'stale' : 'not loaded';
 }
-module.exports = {install, restore, patchedSource, fingerprint, loadedState, MARKER};
+module.exports = {install, restore, patchedSource, sourceForLoad, fingerprint, loadedState, MARKER};

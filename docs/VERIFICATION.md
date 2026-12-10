@@ -58,3 +58,14 @@ The repository VSIX was rebuilt with the updated README and verified to contain 
 ### Company computer verification for 0.1.4 — 2026-11-25
 
 The user confirmed that Auto-Accept 0.1.4 worked on their company computer. The repository VSIX was rebuilt with the updated README. Its manifest and compiled JavaScript match the verified package, and its checksum is listed in [SHA256SUMS](../artifacts/SHA256SUMS).
+
+## 0.1.5 — integrate at module load — 2026-12-10
+
+- The installed macOS Codex 26.1204.51411 entry point matched the official Marketplace Windows x64 package 26.51204.51411 byte for byte. The bundled Codex CLI identified itself as 0.176.0-alpha.10. Its generated app-server schema retained the standard one-time command and file-change decisions.
+- An isolated VS Code 1.150.0 Extension Host ran both VSIX versions with a simulated app-server. 0.1.4 approved ordinary requests on a clean profile. In a separate test, the new official entry point replaced the previous build while an older Auto-Accept backup remained in the directory. 0.1.4 logged a hash conflict and left the requests pending.
+- 0.1.5 approved eligible requests once with the same older backup in place, with a clean installation, and with a verified 0.1.4 patch still on disk. Each test compared the official entry point byte for byte. Turning OFF returned the next command to manual approval.
+- Modern Extension Hosts use Node's [synchronous module load hook](https://nodejs.org/api/module.html#synchronous-customization-hooks) for the registered Codex entry point. Older Extension Hosts retain the disk integration. The 32 unit and lifecycle tests and TypeScript checking passed.
+
+### Company computer verification for 0.1.5 — 2026-12-10
+
+The user confirmed that Auto-Accept 0.1.5 worked after installing the VSIX on their company computer. The repository VSIX was rebuilt with the updated README. Its manifests and compiled JavaScript match the tested package. The updated checksum is listed in [SHA256SUMS](../artifacts/SHA256SUMS).
