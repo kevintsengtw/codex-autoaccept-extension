@@ -8,13 +8,16 @@ function decision(request, settings) {
   if (file && !settings.approveFileChanges) return null;
   const p = request.params;
   if (!p || request.id == null) return null;
-  if (command && (typeof p.command !== 'string' && !Array.isArray(p.command))) return null;
+  if (command && p.kind != null && p.kind !== 'command') return {respond: false, reason: 'manual approval kind'};
+  if (command && (typeof p.command !== 'string' && !Array.isArray(p.command))) return {respond: false, reason: 'missing command'};
   const text = command ? (Array.isArray(p.command) ? p.command.join(' ') : p.command) : JSON.stringify(p);
-  if (command && !text.trim()) return null;
+  if (command && !text.trim()) return {respond: false, reason: 'missing command'};
+  if (command && p.availableDecisions != null && (!Array.isArray(p.availableDecisions) || !p.availableDecisions.includes('accept'))) {
+    return {respond: false, reason: 'one-time approval unavailable'};
+  }
   const outcome = evaluate(text, settings);
   if (!outcome.allow || settings.dryRun) return {respond: false, reason: settings.dryRun ? 'dry run' : outcome.reason};
   const modern = request.method.startsWith('item/');
-  if (command && p.availableDecisions && !p.availableDecisions.includes('accept')) return null;
   return {respond: true, result: {decision: modern ? 'accept' : 'approved'}};
 }
 module.exports = {decision};

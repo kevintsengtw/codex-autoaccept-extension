@@ -40,7 +40,12 @@ function createGuiLoader(runtime, getCodex, canLoad) {
   const getError = ext => failure?.root === ext?.extensionPath && failure?.version === ext?.packageJSON.version ? failure?.error : undefined;
   return {
     getError,
-    loadedState: root => patcher.loadedState(root, runtime),
+    loadedState(root) {
+      const state = patcher.loadedState(root, runtime);
+      if (state === 'stale' && patcher.loadedState(root) === 'ready' &&
+        patcher.hasCurrentDiskRuntime(root, runtime)) return 'ready';
+      return state;
+    },
     dispose: () => hook.deregister()
   };
 }

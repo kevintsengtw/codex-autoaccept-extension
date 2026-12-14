@@ -7,6 +7,8 @@ const patcher = require('./patcher');
 const {createGuiLoader} = require('./gui-loader');
 const GUI_CHECK_INTERVAL = 3000;
 const TRANSIENT_INSTALL_ERRORS = new Set(['ENOENT', 'EEXIST', 'EACCES', 'EPERM', 'EBUSY']);
+const RELOAD_WINDOW = 'Reload Window';
+const REPAIR_ON_DISK = 'Repair on Disk and Reload';
 
 /** @param {import("vscode").ExtensionContext} context */
 function activate(context) {
@@ -49,6 +51,30 @@ function activate(context) {
     return vscode.workspace.isTrusted && s.guiEnabled && !s.configurationError && guiEnabled();
   });
   if (loader) context.subscriptions.push(loader);
+  async function promptGuiReload(root, version) {
+    const actions = loader ? [RELOAD_WINDOW, REPAIR_ON_DISK] : [RELOAD_WINDOW];
+    const message = loader
+      ? `Codex ${version} started before the GUI integration. Reload this window, or use the disk repair if reloading did not help.`
+      : `Reload this window to load the Codex ${version} GUI integration.`;
+    const action = await vscode.window.showInformationMessage(message, ...actions);
+    if (!action) return;
+    if (action === REPAIR_ON_DISK) {
+      const current = getCodex();
+      const s = settings();
+      if (current?.extensionPath !== root || current.packageJSON.version !== version ||
+        !vscode.workspace.isTrusted || !s.guiEnabled || !guiEnabled() || s.configurationError) return;
+      try {
+        const result = patcher.install(root, runtime);
+        say(`GUI disk repair ${result} for Codex ${version}.`);
+      } catch (error) {
+        const message = `GUI disk repair failed for Codex ${version}: ${error.message}`;
+        say(message);
+        void vscode.window.showErrorMessage(message);
+        return;
+      }
+    }
+    await vscode.commands.executeCommand('workbench.action.reloadWindow');
+  }
   async function installGui(interactive) {
     const ext = getCodex();
     const s = settings();
@@ -79,6 +105,7 @@ function activate(context) {
         || (loaded === 'ready' && result === 'runtime updated');
       const notifyReload = stale && guiReloadPath !== root;
       if (stale) guiReloadPath = root;
+      else if (loader && loaded === 'ready') guiReloadPath = undefined;
       const ready = loaded === 'ready' && !guiReloadPath;
       if (result || interactive || notifyReload || guiReady !== ready) {
         if (ready && !guiReady) say(`Codex ${version}: GUI integration loaded in this extension host.`);
@@ -88,8 +115,7 @@ function activate(context) {
       if (interactive) await context.globalState.update('guiInstalled', true);
       if (notifyReload) say(`Codex ${version}: the running extension host needs to reload the GUI integration.`);
       if (notifyReload || (interactive && guiReloadPath)) {
-        const answer = await vscode.window.showInformationMessage(`Reload this window to load the Codex ${version} GUI integration.`, 'Reload Window');
-        if (answer) await vscode.commands.executeCommand('workbench.action.reloadWindow');
+        await promptGuiReload(root, version);
       } else if (interactive) {
         void vscode.window.showInformationMessage(`Codex ${version} GUI integration is installed.`);
       }

@@ -113,4 +113,8 @@ function loadedState(root, runtime) {
   if (cachedHelper?.exports?.loadedFrom?.() === entry) return 'ready';
   return require.cache[entry] ? 'stale' : 'not loaded';
 }
-module.exports = {install, restore, patchedSource, sourceForLoad, fingerprint, loadedState, MARKER};
+function hasCurrentDiskRuntime(root, runtime) {
+  const {helper} = files(root);
+  return fs.existsSync(helper) && fs.readFileSync(helper).equals(fs.readFileSync(runtime));
+}
+module.exports = {install, restore, patchedSource, sourceForLoad, fingerprint, loadedState, hasCurrentDiskRuntime, MARKER};

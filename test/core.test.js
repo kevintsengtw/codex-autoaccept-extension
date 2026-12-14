@@ -43,10 +43,19 @@ test('GUI responds once with protocol-specific approval and ignores other RPC me
   assert.equal(decision(req, {...opts, guiEnabled: false}), null);
   assert.equal(decision(req, {...opts, dryRun: true}).respond, false);
   assert.equal(decision({...req, params: {command: 'rm -rf /'}}, opts).respond, false);
-  assert.equal(decision({...req, params: {command: null}}, opts), null);
-  assert.equal(decision({...req, params: {command: 'echo hi', availableDecisions: ['decline']}}, opts), null);
+  assert.deepEqual(decision({...req, params: {command: null}}, opts), {respond: false, reason: 'missing command'});
+  const noApproval = {respond: false, reason: 'one-time approval unavailable'};
+  assert.deepEqual(decision({...req, params: {command: 'echo hi', availableDecisions: ['decline']}}, opts), noApproval);
+  assert.deepEqual(decision({...req, params: {command: 'echo hi', availableDecisions: 'accept'}}, opts), noApproval);
   for (const method of ['item/permissions/requestApproval', 'item/tool/requestUserInput', 'mcpServer/elicitation/request']) assert.equal(decision({...req, method}, opts), null);
   assert.equal(decision({...req, method: 'item/fileChange/requestApproval', params: {}}, {...opts, approveFileChanges: false}), null);
+});
+test('requests for human confirmation or existing terminal input stay manual', () => {
+  for (const kind of ['humanCommand', 'writeStdin', 'unknown']) {
+    const request = {id: 1, method: 'item/commandExecution/requestApproval',
+      params: {kind, command: 'git status', availableDecisions: ['accept', 'decline']}};
+    assert.deepEqual(decision(request, opts), {respond: false, reason: 'manual approval kind'});
+  }
 });
 test('workspace settings cannot enable auto approval', () => {
   const settings = readSettings({workspace: {getConfiguration: () => ({inspect: () => ({workspaceValue: true})})}});
@@ -212,6 +221,24 @@ test('the load hook verifies an existing disk patch before using its original so
   assert.equal(fs.readFileSync(file, 'utf8'), installed);
   fs.writeFileSync(file + '.codex-autoaccept-original', source + '\n// changed');
   assert.throws(() => patcher.sourceForLoad(root, installed, runtime), /backup changed/);
+});
+test('the loader recognizes a current disk repair when Codex starts before it', {skip: !registerHooks}, t => {
+  const {root, runtime} = fixture(t);
+  const file = fs.realpathSync(path.join(root, 'out/extension.js'));
+  const sidecar = path.join(path.dirname(file), 'codex-autoaccept-runtime.cjs');
+  fs.writeFileSync(runtime, 'let entry;module.exports={decide:()=>null,markLoaded:value=>entry=value,loadedFrom:()=>entry};');
+  patcher.install(root, runtime);
+  require(file);
+  const ext = {extensionPath: root, packageJSON: {main: './out/extension.js', version: 'new'}};
+  const loader = createGuiLoader(runtime, () => ext, () => true);
+  t.after(() => {
+    loader.dispose();
+    delete require.cache[file];
+    delete require.cache[sidecar];
+  });
+  assert.equal(loader.loadedState(root), 'ready');
+  fs.appendFileSync(runtime, '\n// runtime changed');
+  assert.equal(loader.loadedState(root), 'stale');
 });
 test('malformed user configuration disables approval instead of coercing truthy values', () => {
   for (const values of [{enabled:'false'}, {enabled:true,terminalRows:0}, {enabled:true,denyPatterns:[true]}]) {

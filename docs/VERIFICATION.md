@@ -69,3 +69,15 @@ The user confirmed that Auto-Accept 0.1.4 worked on their company computer. The 
 ### Company computer verification for 0.1.5 — 2026-12-10
 
 The user confirmed that Auto-Accept 0.1.5 worked after installing the VSIX on their company computer. The repository VSIX was rebuilt with the updated README. Its manifests and compiled JavaScript match the tested package. The updated checksum is listed in [SHA256SUMS](../artifacts/SHA256SUMS).
+
+## 0.1.6 — recover when Codex loads before the integration — 2026-12-14
+
+- The macOS Codex 26.1209.41427 entry point and the official Marketplace Windows x64 package 26.51209.41427 entry point matched byte for byte. The Codex CLI 0.177.4 generated the same command and file-change approval schemas as the previous build. The 0.1.5 VSIX passed standard simulated approvals on a clean VS Code 1.150.0 profile.
+- In a separate macOS VS Code 1.150.0 profile, a test-only manifest dependency forced Codex 26.1209.41427 to load first. The unpatched host left eligible requests pending and showed GUI RELOAD under both 0.1.5 and 0.1.6. With the 0.1.6 disk repair prepared before the next launch, the same startup order reached GUI READY and returned one acceptance per eligible command or file request.
+- The regular 0.1.6 startup continued to use the in-memory integration. The tests also left commands with missing text, explicit human checkpoints, and terminal input approvals unanswered. Turning OFF left the next eligible command pending. The 35 tests, TypeScript check, and VSIX checksum passed.
+
+### Company computer verification for 0.1.6 — 2026-12-14
+
+The user reported that Auto-Accept resumed working with Codex 26.1209.41427 after selecting **Repair on Disk and Reload** in 0.1.6 and reloading VS Code.
+
+The repository VSIX includes the updated README. Its manifests and compiled JavaScript match the tested package. Its checksum is listed in [SHA256SUMS](../artifacts/SHA256SUMS).

@@ -11,17 +11,23 @@ function host(t, options = {}) {
   const event = name => fn => { listeners[name] = fn; return {dispose() {}}; };
   const cfg = {inspect: key => ({globalValue: values[key.replace(/^codexAutoAccept\./, '')]}), update: async (key, value) => {if (options.fail) throw Error('settings file is read-only');values[key.replace(/^codexAutoAccept\./, '')] = value;if (!options.noEvent) listeners.config({affectsConfiguration:()=>true});}};
   const status = {show(){},dispose(){}};
-  const errors = [], notices = [];
+  const errors = [], notices = [], actions = [];
   const vscode = {
     workspace: {isTrusted: true, getConfiguration: () => cfg, onDidChangeConfiguration:event('config')},
     extensions: {onDidChange:event('extensions'), getExtension: () => options.vendor},
-    commands: {registerCommand:(name,fn)=>{commands[name]=fn;return {dispose(){}};}},
+    commands: {
+      registerCommand:(name,fn)=>{commands[name]=fn;return {dispose(){}};},
+      executeCommand: name => {actions.push(name);}
+    },
     ConfigurationTarget: {Global: 1}, StatusBarAlignment: {Right: 1},
     window: {
       createOutputChannel: () => ({appendLine(){},dispose(){}}),
       createStatusBarItem: () => status,
       showErrorMessage: async message => {errors.push(message);},
-      showInformationMessage: async message => {notices.push(message);},
+      showInformationMessage: async (message, ...choices) => {
+        notices.push(message);
+        return options.chooseNotice?.(choices);
+      },
       onDidStartTerminalShellExecution:event('start'), onDidEndTerminalShellExecution:event('end'),
       onDidCloseTerminal:event('close')
     }
@@ -61,7 +67,7 @@ function host(t, options = {}) {
   t.after(()=>{finish();for(const disposable of context.subscriptions) disposable.dispose();});
   listeners.start({execution, terminal});
   const write = data => {if(waiting){const resolve=waiting;waiting=undefined;resolve({value:data,done:false});}else queue.push(data);};
-  return {write, finish, sent, values, listeners, terminal, commands, status, errors, notices};
+  return {write, finish, sent, values, listeners, terminal, commands, status, errors, notices, actions};
 }
 test('CLI sends a single y; repeated ANSI redraw does not resend', async t => {
   const h = host(t);
@@ -195,6 +201,24 @@ test('a disk patch from another host still prompts to reload when this host load
   h.listeners.guiCheck();
   assert.equal(installs, 1);
   assert.equal(h.notices.length, 1);
+});
+
+test('late load preserves the in-memory default and can explicitly prepare a disk repair', async t => {
+  const repaired = [];
+  const options = {
+    vendor: {extensionPath: '/codex', packageJSON: {version: 'test'}, isActive: true},
+    loader: {getError: () => undefined, loadedState: () => 'stale', dispose() {}},
+    patcher: {install: root => {repaired.push(root); return 'installed';}},
+    chooseNotice: choices => {assert.deepEqual(Array.from(choices), ['Reload Window', 'Repair on Disk and Reload']);}
+  };
+  const h = host(t, options);
+  assert.match(h.status.text, /GUI RELOAD/);
+  await pause(0);
+  assert.deepEqual(repaired, []);
+  options.chooseNotice = choices => choices[1];
+  await h.commands['codexAutoAccept.installGui']();
+  assert.deepEqual(repaired, ['/codex']);
+  assert.deepEqual(h.actions, ['workbench.action.reloadWindow']);
 });
 
 test('health check repairs same-path replacement and confirms when the running host loads the hook', t => {
