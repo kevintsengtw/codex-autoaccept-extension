@@ -13,9 +13,10 @@ function files(root) {
   const file = path.join(root, 'out/extension.js');
   return {file, backup: file + '.codex-autoaccept-original', meta: file + '.codex-autoaccept.json', helper: path.join(root, 'out', HELPER)};
 }
-function paths(root) {
+function paths(root, expectedVersion) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   if (pkg.publisher !== 'openai' || pkg.name !== 'chatgpt' || pkg.main !== './out/extension.js') throw Error('Unsupported Codex extension layout.');
+  if (expectedVersion != null && pkg.version !== expectedVersion) throw new Error('Codex version changed during repair.', {cause: {code: 'EBUSY'}});
   return files(root);
 }
 function hasMarker(source) {
@@ -48,13 +49,17 @@ function sourceForLoad(root, source, runtime) {
   }
   return patchedSource(source, runtime);
 }
-function atomicWrite(file, data) {
+function atomicWrite(file, data, validate) {
   const tmp = file + '.tmp-' + crypto.randomUUID();
-  try { fs.writeFileSync(tmp, data, {mode: fs.existsSync(file) ? fs.statSync(file).mode : 0o600}); fs.renameSync(tmp, file); }
+  try {
+    fs.writeFileSync(tmp, data, {mode: fs.existsSync(file) ? fs.statSync(file).mode : 0o600});
+    validate?.();
+    fs.renameSync(tmp, file);
+  }
   finally { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); }
 }
-function install(root, runtime) {
-  const p = paths(root);
+function install(root, runtime, expectedVersion) {
+  const p = paths(root, expectedVersion);
   const source = fs.readFileSync(p.file, 'utf8');
   const sourceHash = hash(source);
   const hasBackup = fs.existsSync(p.backup);
@@ -66,20 +71,25 @@ function install(root, runtime) {
     throw Error('Patched bundle or backup changed; refusing to overwrite.');
   }
   const helper = fs.readFileSync(runtime);
+  const validate = () => {
+    paths(root, expectedVersion);
+    if (fs.readFileSync(p.file, 'utf8') !== source) throw new Error('Codex bundle changed during repair.', {cause: {code: 'EBUSY'}});
+  };
   if (source.includes(MARKER) && knownPatch) {
     if (fs.existsSync(p.helper) && fs.readFileSync(p.helper).equals(helper)) return 'already installed';
     new vm.Script(helper.toString());
-    atomicWrite(p.helper, helper);
+    atomicWrite(p.helper, helper, validate);
     return 'runtime updated';
   }
   const updated = patchedSource(original);
   new vm.Script(helper.toString());
+  validate();
   if (!hasBackup) fs.writeFileSync(p.backup, original, {flag: 'wx', mode: fs.statSync(p.file).mode});
   try {
     atomicWrite(p.helper, helper);
     // Permit the verified old copy during the atomic replacement and after an interrupted upgrade.
     atomicWrite(p.meta, JSON.stringify({original: originalHash, patched: hash(updated), previousPatched: knownPatch ? sourceHash : undefined}));
-    atomicWrite(p.file, updated);
+    atomicWrite(p.file, updated, validate);
   } catch (err) {
     // The original bundle is written last; preserve backup for recovery on any failure.
     throw new Error(`Install failed; original backup retained: ${err.message}`, {cause: err});

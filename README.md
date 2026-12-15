@@ -4,7 +4,7 @@
 
 適用於仍提供「允許一次」核准流程的環境。工具不修改 Codex 的 `config.toml`、sandbox、approval policy 或企業 managed requirements；政策直接禁止且沒有可核准提示的操作，不會因此變成可執行。
 
-> **0.1.6 已檢查 Codex 26.1209.41427。** 若 **GUI RELOAD** 在重新載入後仍出現，可選擇 **Repair on Disk and Reload**，為目前的 Codex 版本準備下次啟動時可用的整合。
+> **0.1.7 會在 Auto-Accept 開啟時自動偵測並修復相容的 Codex 更新。** 新版安裝後會先準備整合，隨 VS Code 原本的更新重載載入。若新版 Codex 已經先載入，Auto-Accept 會先修復，再顯示 **GUI RELOAD**。
 
 ## 成品下載與驗證狀態
 
@@ -12,7 +12,7 @@
 
 | 成品 | 版本 | 用途 |
 | --- | --- | --- |
-| [codex-autoaccept-0.1.6.vsix](artifacts/codex-autoaccept-0.1.6.vsix) | 0.1.6 | VS Code 擴充套件 |
+| [codex-autoaccept-0.1.7.vsix](artifacts/codex-autoaccept-0.1.7.vsix) | 0.1.7 | VS Code 擴充套件 |
 | [codex-autoaccept-cli-windows-0.1.16.zip](artifacts/codex-autoaccept-cli-windows-0.1.16.zip) | 0.1.16 | Windows Terminal 獨立 CLI 測試版 |
 | [codex-uia-probe-windows-0.2.2.zip](artifacts/codex-uia-probe-windows-0.2.2.zip) | 0.2.2 | Windows 桌面 App：UIA 探測、手動單次與控制台 ON／OFF 工具；[操作指南](docs/CODEX_UIA_PROBE_WINDOWS.md) |
 | [SHA256SUMS](artifacts/SHA256SUMS) | — | 成品雜湊值 |
@@ -21,8 +21,8 @@ VS Code 版與 Windows CLI 包裝器分別版本化，兩個開關互不連動�
 
 | 情境 | 驗證狀態 |
 | --- | --- |
-| 公司電腦：VS Code／Codex 26.1209.41427 | 使用者確認在 0.1.6 選擇 **Repair on Disk and Reload** 並重新載入 VS Code 後，已恢復自動核准 |
-| macOS：VS Code 1.150.0／Codex 26.1209.41427 | 0.1.6 在隔離的 Extension Host 通過記憶體整合、Codex 先載入時的磁碟修復及切換 OFF 測試 |
+| 實際使用：VS Code Codex 側邊欄 | 使用者回報 0.1.7 可自動核准大多數請求，少數 Python 指令仍需人工確認 |
+| macOS：VS Code 1.150.0／Codex 26.1204.51411 → 26.1209.41427 | 0.1.7 在隔離環境中偵測到更新、自動準備新版，並在重新啟動後通過單次核准測試 |
 | VS Code 整合終端機 Codex CLI | 自動化測試通過，實際公司環境端到端測試待驗證 |
 | Windows Terminal Codex CLI | 使用者確認 0.1.0 可自動核准但偶爾漏辨識；0.1.1 修正持續重繪與折行，Windows 實測待回報 |
 | Codex 桌面 App | 公司一般權限、App `26.803.81509`：唯讀探測與手動 Invoke 已成功；使用者已確認 0.2.1 只按一次 O 即連續三次自動核准、保持 ON，按 F 停止 |
@@ -89,12 +89,12 @@ R13 保留 R12 的預設節點上限 3000→6000→10000 完整重掃與重驗�
 - 本套件與官方 Codex 必須位於相同 extension host。Remote SSH、WSL、Dev Containers 需特別確認安裝位置，尚未完成端到端驗證。
 - 已核對官方 Codex `26.1209.41427` 的 GUI 整合位置。歷次測試版本見 [VS Code 驗證說明](docs/VERIFICATION.md)。未知程式結構會保留人工核准。
 
-### 安裝或升級 0.1.6
+### 安裝或升級 0.1.7
 
-1. 在 VS Code 的擴充功能面板按 `…` → **Install from VSIX…／從 VSIX 安裝…**，選取 `codex-autoaccept-0.1.6.vsix`。
+1. 在 VS Code 的擴充功能面板按 `…` → **Install from VSIX…／從 VSIX 安裝…**，選取 `codex-autoaccept-0.1.7.vsix`。
 2. 重新載入 VS Code，並開啟信任的工作區。
 3. 確認右下角顯示 **Codex Auto-Accept: ON**。如為 OFF，點擊切到 ON。
-4. 如果顯示 **GUI RELOAD**，先按通知上的 **Reload Window**。若重新載入後仍然顯示 **GUI RELOAD**，按 **Repair on Disk and Reload**。若通知已關閉，可執行 **Install / Repair Codex GUI Integration** 重新開啟。
+4. 如果顯示 **GUI RELOAD**，按通知上的 **Reload Window**。若自動修復遇到錯誤，可查看 **Codex Auto-Accept** 輸出頻道，或執行 **Install / Repair Codex GUI Integration**。
 
 曾執行 **Restore Original Codex Extension** 的設定檔，須執行一次 **Install / Repair Codex GUI Integration** 才會恢復 GUI 整合。若只用整合終端機，可設 `codexAutoAccept.guiEnabled: false`。
 
@@ -103,7 +103,7 @@ R13 保留 R12 的預設節點上限 3000→6000→10000 完整重掃與重驗�
 - 點右下角開關切換 ON／OFF；設定儲存後立即刷新。
 - `OFF`：保留人工核准。`ON`：依規則自動核准。`DRY RUN`：只記錄決策。`SETTINGS ERROR`：設定格式錯誤，自動核准暫停。
 - 狀態列括號中的數字是本次 extension host 執行期間的 **CLI** 自動送鍵次數；GUI 核准請看 GUI log。
-- 更新本套件後重新載入視窗。支援模組載入掛鉤的 VS Code 預設使用記憶體整合。當 Codex 先載入而需要修復時，**Repair on Disk and Reload** 會在檢查官方程式結構及備份後寫入整合，然後重新載入。較舊的 Extension Host 會沿用磁碟修補方式。
+- 更新本套件後重新載入視窗。支援模組載入掛鉤的 VS Code 預設使用記憶體整合。Auto-Accept 為 ON 時，會監看 VS Code 的 Codex 安裝登錄，檢查新版結構及備份後預先套用修補。若 Codex 已先載入，完成修復後會提示使用者重載視窗。關閉 `codexAutoAccept.autoRepairGui` 可保留手動磁碟修復。較舊的 Extension Host 沿用原本的磁碟整合。
 - **GUI READY** 表示目前視窗已載入整合。**GUI RELOAD** 表示目前視窗須重新載入才能套用整合。**GUI ERROR** 表示整合失敗，輸出頻道 **Codex Auto-Accept** 會列出版本和原因。
 - 開關寫入失敗時會顯示原因並保留實際儲存狀態，快速連點會依序處理。
 
@@ -115,6 +115,7 @@ R13 保留 R12 的預設節點上限 3000→6000→10000 完整重掃與重驗�
 | --- | --- | --- |
 | `codexAutoAccept.enabled` | `false` | 總開關；右下角按鈕會修改此值 |
 | `codexAutoAccept.guiEnabled` | `true` | 啟用已安裝整合的 GUI 核准處理 |
+| `codexAutoAccept.autoRepairGui` | `true` | Auto-Accept 為 ON 時，自動準備相容的 Codex 更新並修復先行載入的 Codex |
 | `codexAutoAccept.terminalEnabled` | `true` | 監聽新啟動的整合終端機 Codex CLI |
 | `codexAutoAccept.approveFileChanges` | `true` | 允許辨識到的檔案變更核准 |
 | `codexAutoAccept.dryRun` | `false` | 只記錄，不回應核准或送鍵 |
@@ -252,7 +253,7 @@ Codex 自己的參數必須放在 `--` 後：
 
 | 現象 | 檢查方式 |
 | --- | --- |
-| ON 但仍顯示「允許一次」 | 確認已安裝 0.1.6。依 GUI RELOAD 提示重新載入或修復。若顯示 GUI ERROR，查看 Codex Auto-Accept 輸出頻道 |
+| ON 但仍顯示「允許一次」 | 確認已安裝 0.1.7。依 GUI RELOAD 提示重新載入。若顯示 GUI ERROR，查看 Codex Auto-Accept 輸出頻道 |
 | `Unsupported ... bundle/layout` | 在 Codex Auto-Accept 輸出頻道查看官方 Codex 版本及安裝錯誤 |
 | GUI 安裝權限錯誤 | 查看實際錯誤；本套件需要能寫入該官方擴充套件目錄 |
 | `SETTINGS ERROR` | 修正使用者設定中的型別、尺寸或 regex |

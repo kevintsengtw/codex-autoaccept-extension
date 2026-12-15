@@ -1,4 +1,4 @@
-const DEFAULTS = {enabled: false, terminalEnabled: true, guiEnabled: true,
+const DEFAULTS = {enabled: false, terminalEnabled: true, guiEnabled: true, autoRepairGui: true,
   approveFileChanges: true, dryRun: false, allowPatterns: [], denyPatterns: [], terminalColumns: 120, terminalRows: 40};
 function readEnabled(vscode) {
   return vscode.workspace.getConfiguration('codexAutoAccept').inspect('enabled')?.globalValue === true;

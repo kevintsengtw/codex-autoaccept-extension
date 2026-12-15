@@ -81,3 +81,16 @@ The user confirmed that Auto-Accept 0.1.5 worked after installing the VSIX on th
 The user reported that Auto-Accept resumed working with Codex 26.1209.41427 after selecting **Repair on Disk and Reload** in 0.1.6 and reloading VS Code.
 
 The repository VSIX includes the updated README. Its manifests and compiled JavaScript match the tested package. Its checksum is listed in [SHA256SUMS](../artifacts/SHA256SUMS).
+
+## 0.1.7 — automatic repair after Codex updates — 2026-12-14
+
+- An isolated macOS VS Code 1.150.0 profile ran the packaged 0.1.7 extension with Codex 26.1204.51411 and a simulated app-server. While the older version was still running, the VS Code CLI installed a local update fixture containing the official Codex 26.1209.41427 manifest and entry point. 0.1.7 detected the new registration, verified and backed up the new entry point, and prepared its integration automatically.
+- On the next launch of the same profile, a test-only dependency forced the update to load before Auto-Accept. The running host reported GUI READY and accepted each eligible simulated command or file-change request once. The explicit human checkpoint and the request after switching OFF stayed manual.
+- A separate launch started with the same update's original entry point on disk and forced Codex to load first again. 0.1.7 repaired the entry point automatically and reported that a reload was needed while the window and pending request remained open.
+- 38 unit and lifecycle tests, TypeScript checking, and the VSIX SHA-256 check passed.
+
+### User follow-up for 0.1.7 — 2026-12-15
+
+The user reported that 0.1.7 auto-approved most requests in regular use. A few Python command requests still prompted for manual confirmation. The report did not include the GUI decision reason or cover another Codex update after installing 0.1.7.
+
+The repository VSIX includes the updated README. Its manifests and compiled JavaScript match the tested package. Its checksum is listed in [SHA256SUMS](../artifacts/SHA256SUMS).

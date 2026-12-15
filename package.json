@@ -2,7 +2,7 @@
   "name": "codex-autoaccept",
   "displayName": "Codex Auto-Accept",
   "description": "Toggle automatic approval for Codex IDE requests and integrated-terminal CLI sessions.",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "publisher": "local-tools",
   "license": "MIT",
   "engines": {
@@ -69,6 +69,12 @@
           "default": true,
           "scope": "machine",
           "description": "Prepare GUI integration and approve eligible command/file requests when Auto-Accept is ON."
+        },
+        "codexAutoAccept.autoRepairGui": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "description": "Prepare compatible Codex updates for the next load and repair late startup automatically when Auto-Accept is ON."
         },
         "codexAutoAccept.approveFileChanges": {
           "type": "boolean",

@@ -5,6 +5,7 @@ const {readSettings, readEnabled} = require('./settings');
 const {detect, isCodexCommand} = require('./detector');
 const patcher = require('./patcher');
 const {createGuiLoader} = require('./gui-loader');
+const {pendingCodexUpdate, createUpdateWatcher, createGuiRepairs} = require('./gui-updates');
 const GUI_CHECK_INTERVAL = 3000;
 const TRANSIENT_INSTALL_ERRORS = new Set(['ENOENT', 'EEXIST', 'EACCES', 'EPERM', 'EBUSY']);
 const RELOAD_WINDOW = 'Reload Window';
@@ -45,15 +46,21 @@ function activate(context) {
     return ext;
   };
   const runtime = path.join(context.extensionPath, 'dist/gui-runtime.js');
+  const repairs = createGuiRepairs(runtime, say);
+  const globalStorage = context.globalStorageUri?.scheme === 'file' ? context.globalStorageUri.fsPath : undefined;
+  const updateWatcher = createUpdateWatcher(globalStorage, () => { void installGui(false); });
+  context.subscriptions.push(updateWatcher);
   const guiEnabled = () => context.globalState.get('guiInstalled') !== false;
   const loader = createGuiLoader(runtime, getCodex, () => {
     const s = settings();
     return vscode.workspace.isTrusted && s.guiEnabled && !s.configurationError && guiEnabled();
   });
   if (loader) context.subscriptions.push(loader);
-  async function promptGuiReload(root, version) {
-    const actions = loader ? [RELOAD_WINDOW, REPAIR_ON_DISK] : [RELOAD_WINDOW];
-    const message = loader
+  async function promptGuiReload(root, version, diskPrepared) {
+    const actions = loader && !diskPrepared ? [RELOAD_WINDOW, REPAIR_ON_DISK] : [RELOAD_WINDOW];
+    const message = diskPrepared
+      ? `Codex ${version} was repaired automatically. Reload this window to load the GUI integration.`
+      : loader
       ? `Codex ${version} started before the GUI integration. Reload this window, or use the disk repair if reloading did not help.`
       : `Reload this window to load the Codex ${version} GUI integration.`;
     const action = await vscode.window.showInformationMessage(message, ...actions);
@@ -64,12 +71,9 @@ function activate(context) {
       if (current?.extensionPath !== root || current.packageJSON.version !== version ||
         !vscode.workspace.isTrusted || !s.guiEnabled || !guiEnabled() || s.configurationError) return;
       try {
-        const result = patcher.install(root, runtime);
-        say(`GUI disk repair ${result} for Codex ${version}.`);
+        repairs.prepare(root, version, true);
       } catch (error) {
-        const message = `GUI disk repair failed for Codex ${version}: ${error.message}`;
-        say(message);
-        void vscode.window.showErrorMessage(message);
+        void vscode.window.showErrorMessage(`GUI disk repair failed for Codex ${version}: ${error.message}`);
         return;
       }
     }
@@ -78,12 +82,19 @@ function activate(context) {
   async function installGui(interactive) {
     const ext = getCodex();
     const s = settings();
+    const autoRepair = s.enabled && s.guiEnabled && s.autoRepairGui && !s.dryRun &&
+      !s.configurationError && vscode.workspace.isTrusted && guiEnabled();
+    updateWatcher.set(autoRepair ? ext : undefined);
     if (!interactive && (!s.enabled || !s.guiEnabled || s.configurationError || !vscode.workspace.isTrusted
       || !guiEnabled() || !ext)) return;
     const version = ext?.packageJSON.version;
     try {
       if (!ext) throw Error('Codex extension openai.chatgpt is not installed in this extension host.');
       const root = ext.extensionPath;
+      if (autoRepair) {
+        const pending = pendingCodexUpdate(ext, globalStorage);
+        if (pending) repairs.prepare(pending.root, pending.version);
+      }
       const sameExtension = guiCheck?.root === root && guiCheck.version === version;
       if (!sameExtension) guiReloadPath = undefined;
       const loadError = loader?.getError(ext);
@@ -94,7 +105,7 @@ function activate(context) {
       if (interactive || !sameFiles || retry) {
         guiCheck = {root, version, stamp, failures: sameFiles ? guiCheck.failures : 0, retryAt: 0};
         if (loadError) throw loadError;
-        result = loader ? 'prepared for in-memory loading' : patcher.install(root, runtime);
+        result = loader ? 'prepared for in-memory loading' : patcher.install(root, runtime, version);
         if (!loader) guiCheck.stamp = patcher.fingerprint(root);
         guiCheck.failures = 0;
         guiError = undefined;
@@ -103,6 +114,7 @@ function activate(context) {
       const loaded = (loader ?? patcher).loadedState(root);
       const stale = loaded === 'stale' || (loaded === 'not loaded' && ext.isActive)
         || (loaded === 'ready' && result === 'runtime updated');
+      const diskPrepared = stale && !!loader && autoRepair && repairs.prepare(root, version);
       const notifyReload = stale && guiReloadPath !== root;
       if (stale) guiReloadPath = root;
       else if (loader && loaded === 'ready') guiReloadPath = undefined;
@@ -115,7 +127,7 @@ function activate(context) {
       if (interactive) await context.globalState.update('guiInstalled', true);
       if (notifyReload) say(`Codex ${version}: the running extension host needs to reload the GUI integration.`);
       if (notifyReload || (interactive && guiReloadPath)) {
-        await promptGuiReload(root, version);
+        await promptGuiReload(root, version, diskPrepared);
       } else if (interactive) {
         void vscode.window.showInformationMessage(`Codex ${version} GUI integration is installed.`);
       }
@@ -212,6 +224,7 @@ function activate(context) {
     try {
       say(`GUI integration ${patcher.restore(codexExtension().extensionPath)}.`);
       await context.globalState.update('guiInstalled', false);
+      updateWatcher.set(undefined);
       guiError = undefined;
       guiReloadPath = undefined;
       guiReady = false;

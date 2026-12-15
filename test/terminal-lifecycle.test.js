@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const {createRequire} = require('node:module');
 const localRequire = createRequire(require.resolve('../src/extension.js'));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -32,11 +34,17 @@ function host(t, options = {}) {
       onDidCloseTerminal:event('close')
     }
   };
+  const updates = {exports: {}};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../src/gui-updates.js'), 'utf8'), {
+    module: updates,
+    require: name => name === './patcher' && options.patcher ? options.patcher : localRequire(name)
+  });
   const module = {exports:{}};
   vm.runInNewContext(fs.readFileSync(require.resolve('../src/extension.js'),'utf8'), {
     module, require: name => {
       if (name === 'vscode') return vscode;
       if (name === './gui-loader') return {createGuiLoader: () => options.loader};
+      if (name === './gui-updates') return updates.exports;
       if (name === './patcher' && options.patcher) return options.patcher;
       return localRequire(name);
     },
@@ -206,9 +214,10 @@ test('a disk patch from another host still prompts to reload when this host load
 test('late load preserves the in-memory default and can explicitly prepare a disk repair', async t => {
   const repaired = [];
   const options = {
+    values: {autoRepairGui: false},
     vendor: {extensionPath: '/codex', packageJSON: {version: 'test'}, isActive: true},
     loader: {getError: () => undefined, loadedState: () => 'stale', dispose() {}},
-    patcher: {install: root => {repaired.push(root); return 'installed';}},
+    patcher: {install: root => {repaired.push(root); return 'installed';}, fingerprint: () => 'same'},
     chooseNotice: choices => {assert.deepEqual(Array.from(choices), ['Reload Window', 'Repair on Disk and Reload']);}
   };
   const h = host(t, options);
@@ -219,6 +228,55 @@ test('late load preserves the in-memory default and can explicitly prepare a dis
   await h.commands['codexAutoAccept.installGui']();
   assert.deepEqual(repaired, ['/codex']);
   assert.deepEqual(h.actions, ['workbench.action.reloadWindow']);
+});
+
+test('a late-starting Codex is automatically repaired once while the window stays open', async t => {
+  const repaired = [];
+  const options = {
+    vendor: {extensionPath: '/codex', packageJSON: {version: 'new'}, isActive: true},
+    loader: {getError: () => undefined, loadedState: () => 'stale', dispose() {}},
+    patcher: {install: (root, runtime, version) => {repaired.push([root, version]); return 'installed';}, fingerprint: () => 'same'},
+    chooseNotice: choices => {assert.deepEqual(Array.from(choices), ['Reload Window']);}
+  };
+  const h = host(t, options);
+  h.listeners.guiCheck();
+  await pause(0);
+  assert.deepEqual(repaired, [['/codex', 'new']]);
+  assert.match(h.status.text, /GUI RELOAD/);
+  assert.match(h.notices[0], /repaired automatically/);
+  assert.deepEqual(h.actions, []);
+});
+
+test('a registered update is prepared before the running Codex version changes', t => {
+  const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-update-test-')));
+  t.after(() => fs.rmSync(parent, {recursive: true, force: true}));
+  const active = path.join(parent, 'openai.chatgpt-26.1204.51411');
+  const directory = 'openai.chatgpt-26.1209.41427-win32-x64';
+  const incoming = path.join(parent, directory);
+  fs.mkdirSync(active);
+  fs.mkdirSync(path.join(incoming, 'out'), {recursive: true});
+  fs.writeFileSync(path.join(incoming, 'out', 'extension.js'), '');
+  const repaired = [];
+  const options = {
+    vendor: {extensionPath: active, packageJSON: {version: '26.1204.51411'}, isActive: true},
+    loader: {getError: () => undefined, loadedState: () => 'ready', dispose() {}},
+    patcher: {install: (root, runtime, version) => {repaired.push([root, version]); return 'installed';}, fingerprint: () => 'same'}
+  };
+  const h = host(t, options);
+  assert.deepEqual(repaired, []);
+  fs.writeFileSync(path.join(parent, 'extensions.json'), JSON.stringify([
+    {identifier: {id: 'openai.chatgpt'}, relativeLocation: '../' + directory, version: '26.1209.41427'}
+  ]));
+  h.listeners.guiCheck();
+  assert.deepEqual(repaired, []);
+  fs.writeFileSync(path.join(parent, 'extensions.json'), JSON.stringify([
+    {identifier: {id: 'openai.chatgpt'}, relativeLocation: directory, version: '26.1209.41427'}
+  ]));
+  h.listeners.guiCheck();
+  h.listeners.guiCheck();
+  assert.deepEqual(repaired, [[incoming, '26.1209.41427']]);
+  assert.match(h.status.text, /GUI READY/);
+  assert.deepEqual(h.notices, []);
 });
 
 test('health check repairs same-path replacement and confirms when the running host loads the hook', t => {

@@ -146,6 +146,16 @@ test('a verified replacement with original bytes is repaired in place', t => {
   assert.equal(patcher.restore(root), 'restored');
   assert.equal(fs.readFileSync(file, 'utf8'), source);
 });
+test('an update scheduled for another Codex version leaves the bundle and backup untouched', t => {
+  const {root, source, runtime} = fixture(t);
+  const manifest = path.join(root, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  fs.writeFileSync(manifest, JSON.stringify({...pkg, version: '26.1204.51411'}));
+  const file = path.join(root, 'out', 'extension.js');
+  assert.throws(() => patcher.install(root, runtime, '26.1209.41427'), /version changed/);
+  assert.equal(fs.readFileSync(file, 'utf8'), source);
+  assert.equal(fs.existsSync(file + '.codex-autoaccept-original'), false);
+});
 test('verified earlier patch upgrades and restores its original backup', t => {
   const {root, source, runtime} = fixture(t);
   const file = path.join(root, 'out/extension.js');
