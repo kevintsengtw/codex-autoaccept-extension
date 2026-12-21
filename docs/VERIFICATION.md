@@ -122,6 +122,8 @@ The repository VSIX includes the updated README. Its manifests and compiled Java
 
 ### GitHub Actions 的 Windows 驗證
 
+Mac 上原本每兩小時執行的本機排程已暫停。定期檢查改由 GitHub 託管的 Windows x64 runner 負責，Mac 上仍可手動執行相容性測試。
+
 - [Windows 工作流程](https://github.com/kevintsengtw/codex-autoaccept-extension/actions/workflows/codex-compatibility.yml) 每兩小時在 GitHub 託管的 `windows-2025` runner 查詢 Windows x64 正式版。有待測版本時，下載正式版 VS Code 並啟動兩組獨立的 Windows extension host。命令與檔案核准經由本機模擬後端測試；**Repair on Disk and Reload** 的通知動作另由單元測試驗證，磁碟修復、重新啟動和還原則在 Windows 主機上驗證。
 - 工作流程快取保存已測版本與結果，測試失敗也會保存已確認的結果。工作流程摘要會列出 Codex、Auto-Accept、VS Code 版本和失敗階段。測試環境錯誤會標記失敗，待測版本留給下次排程重試。手動按 **Run workflow** 可強制重測最新版本。
 - 排程通知會送給設定排程的 GitHub 帳號，收取方式依該帳號的 [Actions 通知設定](https://github.com/settings/notifications)。GitHub 可能在公開儲存庫連續 60 天無活動後停用排程，可從 Actions 重新啟用。 [GitHub 排程通知說明](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs) · [GitHub 排程規則](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
@@ -129,3 +131,5 @@ The repository VSIX includes the updated README. Its manifests and compiled Java
 2026-12-21 在 GitHub 託管的 Windows x64 runner 上，以 VS Code 1.151.1、Codex 26.1215.41732 和 Auto-Accept 0.1.8 完成首輪驗證。Auto-Accept、磁碟修復重啟、備份還原及修復通知動作測試均通過，已測版本也成功寫入快取。[Windows 驗證結果](https://github.com/kevintsengtw/codex-autoaccept-extension/actions/runs/50742803482)
 
 後續用與排程相同的非強制模式執行，工作流程讀回同一份快取並回報 `no-new-version`。[快取驗證結果](https://github.com/kevintsengtw/codex-autoaccept-extension/actions/runs/50743121464)
+
+2026-12-21 06:40 UTC，GitHub 首次以 `schedule` 事件自動觸發工作流程。執行成功，讀回首輪 Windows 驗證的快取並回報 `no-new-version`，因此沿用已測版本的結果。[首次自動排程結果](https://github.com/kevintsengtw/codex-autoaccept-extension/actions/runs/50744886771)

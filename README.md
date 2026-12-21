@@ -109,11 +109,13 @@ R13 保留 R12 的預設節點上限 3000→6000→10000 完整重掃與重驗�
 
 ### 自動相容性測試
 
-[Codex compatibility on Windows](https://github.com/kevintsengtw/codex-autoaccept-extension/actions/workflows/codex-compatibility.yml) 每兩小時用 GitHub 的 Windows runner 檢查 Marketplace 正式版，測試 Auto-Accept 和磁碟修復後重啟。首次測最新版本，之後只測首次發現的版本。需要重測時，可在 Actions 選 **Run workflow**。
+Mac 上原本每兩小時執行的本機排程已暫停。定期檢查改由 GitHub Actions 每兩小時在 Windows x64 runner 上執行，Mac 關機時也會照常檢查。工作流程會查詢 Marketplace 正式版，對新發現的版本測試 Auto-Accept 和磁碟修復後重啟。需要重測時，可在 Actions 選 **Run workflow**。[Codex compatibility on Windows](https://github.com/kevintsengtw/codex-autoaccept-extension/actions/workflows/codex-compatibility.yml)
+
+2026-12-21 首次由 GitHub 自動觸發的排程執行成功，讀回先前的 Windows 驗證結果，並回報 `no-new-version`。[首次排程紀錄](https://github.com/kevintsengtw/codex-autoaccept-extension/actions/runs/50744886771)
 
 排程失敗通知由 GitHub 發送給排程的觸發帳號。在 [GitHub 通知設定](https://github.com/settings/notifications) 的 **System → Actions** 選擇 **On GitHub** 或 **Email**，並啟用 **Only notify for failed workflows**。
 
-也可在已安裝 Node.js、專案依賴及 VS Code `code` 命令的 macOS 執行 `npm run test:compatibility`。本機結果在 `.compatibility/marketplace.json`。測試範圍與結果見 [自動相容性驗證紀錄](docs/VERIFICATION.md#自動相容性測試)。
+也可在已安裝 Node.js、專案依賴及 VS Code `code` 命令的 macOS 手動執行 `npm run test:compatibility`。本機結果在 `.compatibility/marketplace.json`。測試範圍與結果見 [自動相容性驗證紀錄](docs/VERIFICATION.md#自動相容性測試)。
 
 ## VS Code 設定
 
