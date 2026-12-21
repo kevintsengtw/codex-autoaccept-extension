@@ -95,7 +95,9 @@ async function extractPackage(dir, version, target) {
     // Windows tar needs a seekable VSIX to find these entries reliably.
     const archive = path.join(dir, 'codex.vsix');
     checkCommand(curl, ['-fsSL', '--compressed', '--retry', '2', '--max-time', '150', '-o', archive, url], {timeout: 180000});
-    const members = checkCommand(tar, ['-tf', archive]).split(/\r?\n/);
+    const members = checkCommand(tar, ['-tf', archive], {
+      maxBuffer: 32 * 1024 * 1024, timeout: 120000
+    }).split(/\r?\n/);
     const selected = names.map(name => members.find(member => member.replaceAll('\\', '/').replace(/^\.\//, '') === name));
     if (!selected[0]) {
       throw Error('VSIX manifest is missing. Archive begins with: ' + members.slice(0, 8).join(', '));
