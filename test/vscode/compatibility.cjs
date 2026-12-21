@@ -89,10 +89,25 @@ function exitCode(child) {
 
 async function extractPackage(dir, version, target) {
   const url = `${marketplace}/publishers/openai/vsextensions/chatgpt/${version}/vspackage?targetPlatform=${target}`;
+  const codex = path.join(dir, 'extension');
+  const names = ['extension/package.json', 'extension/out/extension.js'];
+  if (windows) {
+    // Windows tar needs a seekable VSIX to find these entries reliably.
+    const archive = path.join(dir, 'codex.vsix');
+    checkCommand(curl, ['-fsSL', '--compressed', '--retry', '2', '--max-time', '150', '-o', archive, url], {timeout: 180000});
+    const members = checkCommand(tar, ['-tf', archive]).split(/\r?\n/);
+    const selected = names.map(name => members.find(member => member.replaceAll('\\', '/').replace(/^\.\//, '') === name));
+    if (!selected[0]) {
+      throw Error('VSIX manifest is missing. Archive begins with: ' + members.slice(0, 8).join(', '));
+    }
+    checkCommand(tar, ['-xf', archive, '-C', dir, ...selected.filter(Boolean)]);
+    fs.unlinkSync(archive);
+    return codex;
+  }
   const download = spawn(curl, ['-fsSL', '--compressed', '--max-time', '90', url]);
   // BSD tar stops after these entries, so the large platform binaries are never installed.
   const extract = spawn(tar, [
-    '-qxf', '-', '-C', dir, 'extension/package.json', 'extension/out/extension.js'
+    '-qxf', '-', '-C', dir, ...names
   ]);
   let errors = '';
   for (const stream of [download.stderr, extract.stderr]) stream.on('data', data => { errors += data; });
@@ -102,7 +117,6 @@ async function extractPackage(dir, version, target) {
   download.stdout.pipe(extract.stdin);
   extract.once('close', () => download.stdout.destroy());
   const [downloadCode, extractCode] = await Promise.all([exitCode(download), exitCode(extract)]);
-  const codex = path.join(dir, 'extension');
   if (downloadCode === 0 && fs.existsSync(path.join(codex, 'package.json')) && !fs.existsSync(entry(codex))) return codex;
   if (extractCode !== 0 || ![0, 23, 56].includes(downloadCode)) {
     throw Error(`VSIX download/extraction failed (curl ${downloadCode}, tar ${extractCode}): ${errors.trim()}`);
