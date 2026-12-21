@@ -20,6 +20,9 @@ const stateDir = path.join(root, '.compatibility');
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const writeJson = (file, data) => fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 const entry = codex => path.join(codex, 'out/extension.js');
+const temporaryDirectory = prefix => fs.mkdtempSync(path.join(
+  fs.realpathSync.native(process.env.RUNNER_TEMP || os.tmpdir()), prefix
+));
 function emit(data) {
   console.log(JSON.stringify(data));
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -40,7 +43,7 @@ function build() {
 
 function prepareHost() {
   if (!windows) return {code: process.env.CAA_CODE || 'code', dispose() {}};
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'caa-host-'));
+  const dir = temporaryDirectory('caa-host-');
   const dispose = () => fs.rmSync(dir, {recursive: true, force: true, maxRetries: 5});
   try {
     let code = process.env.CAA_CODE;
@@ -212,7 +215,11 @@ async function runHost(host, dir, source, version, mode) {
   const observed = fs.existsSync(result) ? readJson(result) : undefined;
   if (!observed || !observed.ok || status !== 0) {
     const log = path.join(stateDir, `vscode-${version}-${mode}.log`);
-    fs.writeFileSync(log, output);
+    const logRoot = path.join(user, 'logs');
+    const hostLogs = fs.existsSync(logRoot) ? fs.readdirSync(logRoot, {recursive: true}).filter(file =>
+      /(?:^|[\\/])exthost\.log$|codex.autoaccept.*\.log$/i.test(file)) : [];
+    const contents = hostLogs.map(file => '\n' + file + '\n' + fs.readFileSync(path.join(logRoot, file), 'utf8').slice(-20000));
+    fs.writeFileSync(log, output + contents.join(''));
     if (!observed || observed.ok) {
       throw new MonitorError(`VS Code test host exited with status ${status}. Log: ${log}`);
     }
@@ -276,7 +283,7 @@ async function pollPending(host, pending, state, save, retest) {
     const {targetPlatform: target, version} = item;
     const key = target + '/' + version;
     if (Object.hasOwn(state, key) && !retest.includes(key)) continue;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'caa-compat-'));
+    const dir = temporaryDirectory('caa-compat-');
     try {
       const codex = await extractPackage(dir, version, target);
       const result = await verify(host, dir, codex, target, version);
@@ -312,7 +319,7 @@ async function main() {
     build();
     const host = prepareHost();
     try {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'caa-compat-'));
+      const dir = temporaryDirectory('caa-compat-');
       try {
         const result = await verify(host, dir, path.resolve(process.argv[2]), localTarget);
         emit(result);

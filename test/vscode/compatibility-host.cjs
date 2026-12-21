@@ -44,7 +44,12 @@ exports.run = async () => {
     const runtime = mode === 'disk'
       ? path.join(codex.extensionPath, 'out/codex-autoaccept-runtime.cjs')
       : path.join(autoAccept.extensionPath, 'dist/gui-runtime.js');
-    assert.equal(require(runtime).loadedFrom(), fs.realpathSync(entry), 'Expected integration did not load');
+    const loaded = require(runtime).loadedFrom();
+    if (!loaded) {
+      const modules = Object.keys(require.cache).filter(value => /autoaccept.runtime\.cjs$|gui.runtime\.js$|openai\.chatgpt.*extension\.js$/i.test(value));
+      assert.fail('Expected integration did not load. Cached entries: ' + JSON.stringify(modules));
+    }
+    assert.equal(fs.realpathSync.native(loaded), fs.realpathSync.native(entry), 'Integration loaded from the wrong Codex bundle');
     assert.ok(fs.readFileSync(entry).equals(read('expected-source.js')), 'VS Code changed the expected disk bundle');
 
     send(command('test-human', 'humanCommand'));
