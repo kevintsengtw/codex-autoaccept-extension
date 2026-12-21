@@ -4,7 +4,7 @@
 
 適用於仍提供「允許一次」核准流程的環境。工具不修改 Codex 的 `config.toml`、sandbox、approval policy 或企業 managed requirements；政策直接禁止且沒有可核准提示的操作，不會因此變成可執行。
 
-> **0.1.7 會在 Auto-Accept 開啟時自動偵測並修復相容的 Codex 更新。** 新版安裝後會先準備整合，隨 VS Code 原本的更新重載載入。若新版 Codex 已經先載入，Auto-Accept 會先修復，再顯示 **GUI RELOAD**。
+> **0.1.8 支援 Codex 26.1215.41732 的核准流程。** Auto-Accept 開啟時會自動偵測並修復相容的 Codex 更新。若新版 Codex 已經先載入，Auto-Accept 會先修復，再顯示 **GUI RELOAD**。
 
 ## 成品下載與驗證狀態
 
@@ -12,7 +12,7 @@
 
 | 成品 | 版本 | 用途 |
 | --- | --- | --- |
-| [codex-autoaccept-0.1.7.vsix](artifacts/codex-autoaccept-0.1.7.vsix) | 0.1.7 | VS Code 擴充套件 |
+| [codex-autoaccept-0.1.8.vsix](artifacts/codex-autoaccept-0.1.8.vsix) | 0.1.8 | VS Code 擴充套件 |
 | [codex-autoaccept-cli-windows-0.1.16.zip](artifacts/codex-autoaccept-cli-windows-0.1.16.zip) | 0.1.16 | Windows Terminal 獨立 CLI 測試版 |
 | [codex-uia-probe-windows-0.2.2.zip](artifacts/codex-uia-probe-windows-0.2.2.zip) | 0.2.2 | Windows 桌面 App：UIA 探測、手動單次與控制台 ON／OFF 工具；[操作指南](docs/CODEX_UIA_PROBE_WINDOWS.md) |
 | [SHA256SUMS](artifacts/SHA256SUMS) | — | 成品雜湊值 |
@@ -21,8 +21,8 @@ VS Code 版與 Windows CLI 包裝器分別版本化，兩個開關互不連動�
 
 | 情境 | 驗證狀態 |
 | --- | --- |
-| 實際使用：VS Code Codex 側邊欄 | 使用者回報 0.1.7 可自動核准大多數請求，少數 Python 指令仍需人工確認 |
-| macOS：VS Code 1.150.0／Codex 26.1204.51411 → 26.1209.41427 | 0.1.7 在隔離環境中偵測到更新、自動準備新版，並在重新啟動後通過單次核准測試 |
+| 公司電腦：VS Code／Codex 26.1215.41732 | 使用者確認在 0.1.8 執行 **Repair on Disk and Reload** 並重新載入 VS Code 後，已恢復自動核准 |
+| macOS：VS Code 1.151.1／Codex 26.1215.41732 | 0.1.8 在隔離環境通過記憶體整合和磁碟修復後的單次核准測試 |
 | VS Code 整合終端機 Codex CLI | 自動化測試通過，實際公司環境端到端測試待驗證 |
 | Windows Terminal Codex CLI | 使用者確認 0.1.0 可自動核准但偶爾漏辨識；0.1.1 修正持續重繪與折行，Windows 實測待回報 |
 | Codex 桌面 App | 公司一般權限、App `26.803.81509`：唯讀探測與手動 Invoke 已成功；使用者已確認 0.2.1 只按一次 O 即連續三次自動核准、保持 ON，按 F 停止 |
@@ -87,11 +87,11 @@ R13 保留 R12 的預設節點上限 3000→6000→10000 完整重掃與重驗�
 - 已安裝並可正常使用官方 Codex 擴充套件，ID：`openai.chatgpt`。
 - 開啟信任的本機 workspace；Restricted Mode 不會自動核准。
 - 本套件與官方 Codex 必須位於相同 extension host。Remote SSH、WSL、Dev Containers 需特別確認安裝位置，尚未完成端到端驗證。
-- 已核對官方 Codex `26.1209.41427` 的 GUI 整合位置。歷次測試版本見 [VS Code 驗證說明](docs/VERIFICATION.md)。未知程式結構會保留人工核准。
+- 已核對官方 Codex `26.1215.41732` 的 GUI 整合位置。歷次測試版本見 [VS Code 驗證說明](docs/VERIFICATION.md)。未知程式結構會保留人工核准。
 
-### 安裝或升級 0.1.7
+### 安裝或升級 0.1.8
 
-1. 在 VS Code 的擴充功能面板按 `…` → **Install from VSIX…／從 VSIX 安裝…**，選取 `codex-autoaccept-0.1.7.vsix`。
+1. 在 VS Code 的擴充功能面板按 `…` → **Install from VSIX…／從 VSIX 安裝…**，選取 `codex-autoaccept-0.1.8.vsix`。
 2. 重新載入 VS Code，並開啟信任的工作區。
 3. 確認右下角顯示 **Codex Auto-Accept: ON**。如為 OFF，點擊切到 ON。
 4. 如果顯示 **GUI RELOAD**，按通知上的 **Reload Window**。若自動修復遇到錯誤，可查看 **Codex Auto-Accept** 輸出頻道，或執行 **Install / Repair Codex GUI Integration**。
@@ -253,7 +253,7 @@ Codex 自己的參數必須放在 `--` 後：
 
 | 現象 | 檢查方式 |
 | --- | --- |
-| ON 但仍顯示「允許一次」 | 確認已安裝 0.1.7。依 GUI RELOAD 提示重新載入。若顯示 GUI ERROR，查看 Codex Auto-Accept 輸出頻道 |
+| ON 但仍顯示「允許一次」 | 確認已安裝 0.1.8。依 GUI RELOAD 提示重新載入。若顯示 GUI ERROR，查看 Codex Auto-Accept 輸出頻道 |
 | `Unsupported ... bundle/layout` | 在 Codex Auto-Accept 輸出頻道查看官方 Codex 版本及安裝錯誤 |
 | GUI 安裝權限錯誤 | 查看實際錯誤；本套件需要能寫入該官方擴充套件目錄 |
 | `SETTINGS ERROR` | 修正使用者設定中的型別、尺寸或 regex |

@@ -128,6 +128,42 @@ test('unknown layouts and tampered bundles are never overwritten', t => {
   assert.throws(()=>patcher.restore(root),/refusing/);
   assert.throws(()=>patcher.install(root,runtime),/refusing/);
 });
+test('the updated route preserves user-input replay and sends command and file approvals once', t => {
+  const {root, source, runtime} = fixture(t, 't', 'o');
+  const file = path.join(root, 'out/extension.js');
+  const olderSender = 'sendResponse(t,r){this.turnCwds.observeClientResponse({id:t,result:r})}';
+  const newSender = 'sendResponse(t,r){if(this.turnCwds.observeClientResponse({id:t,result:r}),this.requestUserInputAutoResolutionCoordinator.stopTrackingRequest(t),!("answers"in r)){this.sendMessage({id:t,result:r});return}this.submittedInputs.set(t,r)}';
+  const replayGuard = 'let n=this.submittedInputs.get(t.id);if(t.method==="item/tool/requestUserInput"&&n!=null)return n.replay=t,{routeKind:"request_replay",method:t.method};';
+  const stock = source.replace(olderSender, newSender).replace('if(this.isMcpRequestMessage(t)){', '$&' + replayGuard);
+  assert.throws(() => patcher.patchedSource(stock.replace('n.replay=t', 'n.replay=o')), /Unsupported/);
+  assert.throws(() => patcher.patchedSource(stock.replace('this.sendMessage({id:t,result:r})', 'this.sendMessage({id:r,result:t})')), /Unsupported/);
+  fs.writeFileSync(file, stock);
+  assert.equal(patcher.install(root, runtime), 'installed');
+  const patched = fs.readFileSync(file, 'utf8');
+  const evaluated = [], responses = [], forwarded = [];
+  const Connection = vm.runInNewContext(patched + ';C', {require: () => ({
+    decide: req => { evaluated.push(req.id); return decision(req, opts)?.result; }
+  })});
+  const connection = new Connection();
+  const pending = {};
+  connection.submittedInputs = new Map([[1, pending]]);
+  connection.isMcpRequestMessage = req => req.id != null;
+  connection.turnCwds = {observeServerRequest: () => {}, observeClientResponse: () => {}};
+  connection.requestUserInputAutoResolutionCoordinator = {observeServerRequest: () => {}, stopTrackingRequest: () => {}};
+  connection.providers = new Map([['provider', {onRequest: req => forwarded.push(req.id)}]]);
+  connection.sendMessage = ({id, result}) => responses.push({id, result});
+  const replay = {id: 1, method: 'item/tool/requestUserInput', params: {}};
+  assert.equal(connection.handle(replay).routeKind, 'request_replay');
+  assert.equal(pending.replay, replay);
+  connection.handle({id: 2, method: 'item/commandExecution/requestApproval', params: {command: 'git status'}});
+  connection.handle({id: 3, method: 'item/fileChange/requestApproval', params: {}});
+  connection.handle({id: 4, method: 'item/commandExecution/requestApproval', params: {kind: 'humanCommand', command: 'git status'}});
+  assert.deepEqual(evaluated, [2, 3, 4]);
+  assert.deepEqual(responses, [{id: 2, result: {decision: 'accept'}}, {id: 3, result: {decision: 'accept'}}]);
+  assert.deepEqual(forwarded, [4]);
+  assert.equal(patcher.restore(root), 'restored');
+  assert.equal(fs.readFileSync(file, 'utf8'), stock);
+});
 test('partial installation restores safely when original is still intact', t => {
   const {root,source}=fixture(t);
   fs.writeFileSync(path.join(root,'out/extension.js.codex-autoaccept-original'),source);

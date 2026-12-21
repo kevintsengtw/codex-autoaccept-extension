@@ -94,3 +94,16 @@ The repository VSIX includes the updated README. Its manifests and compiled Java
 The user reported that 0.1.7 auto-approved most requests in regular use. A few Python command requests still prompted for manual confirmation. The report did not include the GUI decision reason or cover another Codex update after installing 0.1.7.
 
 The repository VSIX includes the updated README. Its manifests and compiled JavaScript match the tested package. Its checksum is listed in [SHA256SUMS](../artifacts/SHA256SUMS).
+
+## 0.1.8 — Codex 26.1215.41732 compatibility
+
+- Auto-Accept 0.1.7 rejected the original 26.1215.41732 bundle. Codex added a replay branch for submitted user input and separated ordinary responses from responses containing user answers. 0.1.8 verifies both new branches and applies the integration after the replay check.
+- The macOS 26.1215.41732 and official Marketplace Windows x64 26.51215.41732 entry points matched byte for byte. On a copy of the Windows entry point, disk installation, repeated installation, in-memory integration, and byte-for-byte restore passed.
+- Two isolated VS Code 1.151.1 profiles exercised the packaged runtime with a simulated app-server. Both in-memory integration and a disk repair with Codex forced to load first sent one acceptance per eligible command or file-change request. The explicit human checkpoint and the request after switching OFF remained pending.
+- All 39 tests, type checking, and the 0.1.8 VSIX checksum passed.
+
+### Company computer verification for 0.1.8
+
+The user confirmed that **Repair on Disk and Reload** completed successfully in Auto-Accept 0.1.8 with Codex 26.1215.41732. Automatic approvals resumed after reloading VS Code.
+
+The repository VSIX includes the updated README. Its manifests and compiled JavaScript match the tested package. Its checksum is listed in [SHA256SUMS](../artifacts/SHA256SUMS).

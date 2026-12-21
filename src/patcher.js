@@ -5,9 +5,15 @@ const vm = require('node:vm');
 const LEGACY_MARKER = '/* codex-autoaccept:v1 */';
 const MARKER = '/* codex-autoaccept:v2 */';
 const HELPER = 'codex-autoaccept-runtime.cjs';
-// Verify the request guard, provider dispatch and return. Observer names and ordering can change.
-const REQUEST_ROUTE = /(?<before>if\(this\.isMcpRequestMessage\((?<request>[\w$]+)\)\)\{(?:this\.[\w$]+\.observeServerRequest\(\k<request>\)[,;])*?)for\(let\[,(?<provider>[\w$]+)\]of this\.providers\)\k<provider>\.onRequest\?\.\(\k<request>\);return\{routeKind:"request",method:\k<request>\.method\}\}/g;
+// Verify the guard and dispatch, and keep the user-input replay branch ahead of the integration.
+const REQUEST_ROUTE = new RegExp([
+  String.raw`(?<before>if\(this\.isMcpRequestMessage\((?<request>[\w$]+)\)\)\{`,
+  String.raw`(?:let (?<pending>[\w$]+)=this\.submittedInputs\.get\(\k<request>\.id\);if\(\k<request>\.method==="item/tool/requestUserInput"&&\k<pending>!=null\)return \k<pending>\.replay=\k<request>,\{routeKind:"request_replay",method:\k<request>\.method\};)?`,
+  String.raw`(?:this\.[\w$]+\.observeServerRequest\(\k<request>\)[,;])*?)`,
+  String.raw`for\(let\[,(?<provider>[\w$]+)\]of this\.providers\)\k<provider>\.onRequest\?\.\(\k<request>\);return\{routeKind:"request",method:\k<request>\.method\}\}`
+].join(''), 'g');
 const RESPONSE_SENDER = /\bsendResponse\(([\w$]+),([\w$]+)\)\{this\.[\w$]+\.observeClientResponse\(\{id:\1,result:\2\}\)/;
+const REPLAY_RESPONSE_SENDER = /\bsendResponse\(([\w$]+),([\w$]+)\)\{if\(this\.[\w$]+\.observeClientResponse\(\{id:\1,result:\2\}\),this\.[\w$]+\.stopTrackingRequest\(\1\),!\("answers"in \2\)\)\{this\.sendMessage\(\{id:\1,result:\2\}\);return\}/;
 const hash = s => crypto.createHash('sha256').update(s).digest('hex');
 function files(root) {
   const file = path.join(root, 'out/extension.js');
@@ -24,7 +30,9 @@ function hasMarker(source) {
 }
 function patchedSource(source, runtime = './' + HELPER) {
   const routes = Array.from(source.matchAll(REQUEST_ROUTE));
-  if (hasMarker(source) || routes.length !== 1 || !RESPONSE_SENDER.test(source)) throw Error('Unsupported or already modified Codex bundle. No patch applied.');
+  if (hasMarker(source) || routes.length !== 1 || (!RESPONSE_SENDER.test(source) && !REPLAY_RESPONSE_SENDER.test(source))) {
+    throw Error('Unsupported or already modified Codex bundle. No patch applied.');
+  }
   const route = routes[0];
   const {before, request} = route.groups;
   const index = route.index + before.length;
