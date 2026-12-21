@@ -17,4 +17,5 @@ artifacts/**
 desktop-probe/**
 console-probe/**
 .desktop-test/**
+.compatibility/**
 graphify-out/**

@@ -107,6 +107,12 @@ R13 保留 R12 的預設節點上限 3000→6000→10000 完整重掃與重驗�
 - **GUI READY** 表示目前視窗已載入整合。**GUI RELOAD** 表示目前視窗須重新載入才能套用整合。**GUI ERROR** 表示整合失敗，輸出頻道 **Codex Auto-Accept** 會列出版本和原因。
 - 開關寫入失敗時會顯示原因並保留實際儲存狀態，快速連點會依序處理。
 
+### 自動相容性測試
+
+在已安裝 Node.js、專案依賴及 VS Code `code` 命令的 macOS 執行 `npm run test:compatibility`。首次會測試 Marketplace 最新正式版，後續只處理新發布的版本，並把結果記在本機 `.compatibility/marketplace.json`。
+
+macOS 和 Windows x64 套件的程式碼都會在隔離的 macOS VS Code 中測試，涵蓋記憶體整合、磁碟修復後重新啟動、單次自動核准及保留人工核准。操作方式、回傳狀態與涵蓋範圍見 [自動相容性驗證紀錄](docs/VERIFICATION.md#自動相容性測試)。
+
 ## VS Code 設定
 
 開啟 Settings，搜尋 `codexAutoAccept`，或執行 **Preferences: Open User Settings (JSON)**。本套件僅讀取目前 VS Code 設定檔的**使用者設定**，不採用專案 `.vscode/settings.json` 的啟用值或規則。

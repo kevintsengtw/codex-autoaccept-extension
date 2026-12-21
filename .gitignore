@@ -25,6 +25,7 @@ desktop-probe/tray/obj/
 # Local code graph, extracted test builds and runtime evidence are not releases.
 graphify-out/
 .desktop-test/
+.compatibility/
 desktop-probe/windows-test-results/
 
 # Independent console-probe 0.2.x builds.

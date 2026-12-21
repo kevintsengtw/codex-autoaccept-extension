@@ -128,6 +128,7 @@
   "scripts": {
     "build": "node build.js",
     "test": "node --test test/*.test.js",
+    "test:compatibility": "node test/vscode/compatibility.cjs",
     "check": "tsc -p jsconfig.json --noEmit",
     "vscode:prepublish": "npm run build",
     "package": "vsce package --no-dependencies",

@@ -107,3 +107,15 @@ The repository VSIX includes the updated README. Its manifests and compiled Java
 The user confirmed that **Repair on Disk and Reload** completed successfully in Auto-Accept 0.1.8 with Codex 26.1215.41732. Automatic approvals resumed after reloading VS Code.
 
 The repository VSIX includes the updated README. Its manifests and compiled JavaScript match the tested package. Its checksum is listed in [SHA256SUMS](../artifacts/SHA256SUMS).
+
+## 自動相容性測試
+
+`npm run test:compatibility` 會查詢官方 `openai.chatgpt` 正式版，分別追蹤 macOS 主機架構與 Windows x64。第一次為每個平台測試最新正式版，之後測試每個首次發現的版本。測試只擷取官方套件的 manifest 和 extension-host bundle 到暫存目錄。
+
+- 每個平台的官方 bundle 都使用兩組隔離的 macOS VS Code 設定檔。記憶體整合案例檢查原始檔的完整性。磁碟修復案例驗證重複修復的結果，再開啟新的 VS Code extension host 並讓 Codex 優先載入，最後確認還原後與原始檔逐位元組一致。
+- 兩案皆用模擬後端確認命令和檔案變更各獲得一次核准，人工確認和 OFF 案例保持待確認。通知按鈕及重載命令的連接另由 `npm test` 驗證。Windows 桌面端和公司管理設定需在 Windows 環境驗收。
+- `pass` 和 `fail` 結果儲存在 `.compatibility/marketplace.json`。指令回傳 `0` 表示通過或沒有新版，`1` 表示測試失敗，`2` 表示監控或測試環境有問題。未取得的套件或未完成的測試會在下次重試。
+
+可用 `npm run test:compatibility -- "/path/to/pristine-codex-extension"` 重測既有 macOS 版。指定的目錄需有原始 `package.json` 與 `out/extension.js`。測試會複製檔案並保留原安裝。
+
+首輪驗證使用 Auto-Accept 0.1.8、Marketplace Codex 26.1215.41732 和 macOS VS Code 1.151.1。macOS arm64 與 Windows x64 套件都通過 Auto-Accept 及磁碟修復重啟測試。另以 Auto-Accept 0.1.7 重測同版 Codex，確認兩個案例都回報相容性失敗。
