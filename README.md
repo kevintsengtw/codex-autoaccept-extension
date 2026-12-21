@@ -111,7 +111,7 @@ R13 保留 R12 的預設節點上限 3000→6000→10000 完整重掃與重驗�
 
 [Codex compatibility on Windows](https://github.com/kevintsengtw/codex-autoaccept-extension/actions/workflows/codex-compatibility.yml) 每兩小時用 GitHub 的 Windows runner 檢查 Marketplace 正式版，測試 Auto-Accept 和磁碟修復後重啟。首次測最新版本，之後只測首次發現的版本。需要重測時，可在 Actions 選 **Run workflow**。
 
-排程失敗通知由 GitHub 發送給排程的觸發帳號。可在 [GitHub 通知設定](https://github.com/settings/notifications) 啟用 **Actions**，並勾選只通知失敗的工作流程。
+排程失敗通知由 GitHub 發送給排程的觸發帳號。在 [GitHub 通知設定](https://github.com/settings/notifications) 的 **System → Actions** 選擇 **On GitHub** 或 **Email**，並啟用 **Only notify for failed workflows**。
 
 也可在已安裝 Node.js、專案依賴及 VS Code `code` 命令的 macOS 執行 `npm run test:compatibility`。本機結果在 `.compatibility/marketplace.json`。測試範圍與結果見 [自動相容性驗證紀錄](docs/VERIFICATION.md#自動相容性測試)。
 

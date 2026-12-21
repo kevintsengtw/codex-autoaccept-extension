@@ -11,6 +11,11 @@ const messages = name => fs.existsSync(file(name))
   : [];
 const send = request => fs.appendFileSync(file('requests.jsonl'), JSON.stringify(request) + '\n');
 
+function fileIdentity(filename) {
+  const resolved = fs.realpathSync.native(filename);
+  return process.platform === 'win32' ? resolved.replace(/^([A-Z]):/, (_, drive) => drive.toLowerCase() + ':') : resolved;
+}
+
 async function until(check, message) {
   const end = Date.now() + 20000;
   while (Date.now() < end) {
@@ -44,12 +49,13 @@ exports.run = async () => {
     const runtime = mode === 'disk'
       ? path.join(codex.extensionPath, 'out/codex-autoaccept-runtime.cjs')
       : path.join(autoAccept.extensionPath, 'dist/gui-runtime.js');
-    const loaded = require(runtime).loadedFrom();
-    if (!loaded) {
-      const modules = Object.keys(require.cache).filter(value => /autoaccept.runtime\.cjs$|gui.runtime\.js$|openai\.chatgpt.*extension\.js$/i.test(value));
-      assert.fail('Expected integration did not load. Cached entries: ' + JSON.stringify(modules));
-    }
-    assert.equal(fs.realpathSync.native(loaded), fs.realpathSync.native(entry), 'Integration loaded from the wrong Codex bundle');
+    // Requiring from the test runner can create a second cache entry with a different drive-letter case.
+    const runtimeIdentity = fileIdentity(runtime);
+    const entryIdentity = fileIdentity(entry);
+    const loaded = Object.values(require.cache).filter(module =>
+      module.filename && path.basename(module.filename) === path.basename(runtime) && fileIdentity(module.filename) === runtimeIdentity
+    ).map(module => module.exports?.loadedFrom?.()).filter(Boolean);
+    assert(loaded.some(filename => fileIdentity(filename) === entryIdentity), 'Expected integration did not load');
     assert.ok(fs.readFileSync(entry).equals(read('expected-source.js')), 'VS Code changed the expected disk bundle');
 
     send(command('test-human', 'humanCommand'));
