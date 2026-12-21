@@ -26,7 +26,8 @@ readline.createInterface({input: process.stdin}).on('line', line => {
     initialized = true;
     send({id: message.id, result: {
       userAgent: 'codex/0.0.0', codexHome: process.env.CODEX_HOME,
-      platformFamily: 'unix', platformOs: process.platform === 'darwin' ? 'macos' : process.platform
+      platformFamily: process.platform === 'win32' ? 'windows' : 'unix',
+      platformOs: {darwin: 'macos', win32: 'windows'}[process.platform] ?? process.platform
     }});
   } else if (message.method && message.id != null) {
     const result = message.method === 'account/read' ? {account: null, requiresOpenaiAuth: true} : {};

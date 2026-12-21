@@ -1,0 +1,66 @@
+name: Codex compatibility on Windows
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      retest_latest:
+        description: Test the newest stable release even if it was already checked
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-compatibility-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compatibility:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+
+      - name: Restore checked versions
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: .compatibility/marketplace.json
+          key: codex-compat-win-x64-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: codex-compat-win-x64-v1-
+      - name: Record previous cache hash
+        id: previous
+        shell: pwsh
+        run: |
+          "digest=${{ hashFiles('.compatibility/marketplace.json') }}" >> $env:GITHUB_OUTPUT
+
+      - run: npm ci
+      - name: Check the repair notification action
+        run: node --test --test-name-pattern="late load preserves" test/terminal-lifecycle.test.js
+      - name: Check Auto-Accept and disk repair in Windows VS Code
+        env:
+          CAA_RETEST_LATEST: ${{ github.event_name == 'workflow_dispatch' && inputs.retest_latest }}
+        shell: pwsh
+        run: node test/vscode/compatibility.cjs
+
+      - name: Save checked versions
+        if: ${{ !cancelled() && hashFiles('.compatibility/marketplace.json') != '' && hashFiles('.compatibility/marketplace.json') != steps.previous.outputs.digest }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: .compatibility/marketplace.json
+          key: codex-compat-win-x64-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Preserve VS Code diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: vscode-diagnostics
+          path: .compatibility/vscode-*.log
+          if-no-files-found: ignore
+          retention-days: 14

@@ -112,10 +112,16 @@ The repository VSIX includes the updated README. Its manifests and compiled Java
 
 `npm run test:compatibility` 會查詢官方 `openai.chatgpt` 正式版，分別追蹤 macOS 主機架構與 Windows x64。第一次為每個平台測試最新正式版，之後測試每個首次發現的版本。測試只擷取官方套件的 manifest 和 extension-host bundle 到暫存目錄。
 
-- 每個平台的官方 bundle 都使用兩組隔離的 macOS VS Code 設定檔。記憶體整合案例檢查原始檔的完整性。磁碟修復案例驗證重複修復的結果，再開啟新的 VS Code extension host 並讓 Codex 優先載入，最後確認還原後與原始檔逐位元組一致。
+- macOS 本機測試會為每個平台的官方 bundle 使用兩組隔離的 VS Code 設定檔。記憶體整合案例檢查原始檔的完整性。磁碟修復案例驗證重複修復的結果，再開啟新的 VS Code extension host 並讓 Codex 優先載入，最後確認還原後與原始檔逐位元組一致。
 - 兩案皆用模擬後端確認命令和檔案變更各獲得一次核准，人工確認和 OFF 案例保持待確認。通知按鈕及重載命令的連接另由 `npm test` 驗證。Windows 桌面端和公司管理設定需在 Windows 環境驗收。
 - `pass` 和 `fail` 結果儲存在 `.compatibility/marketplace.json`。指令回傳 `0` 表示通過或沒有新版，`1` 表示測試失敗，`2` 表示監控或測試環境有問題。未取得的套件或未完成的測試會在下次重試。
 
 可用 `npm run test:compatibility -- "/path/to/pristine-codex-extension"` 重測既有 macOS 版。指定的目錄需有原始 `package.json` 與 `out/extension.js`。測試會複製檔案並保留原安裝。
 
 首輪驗證使用 Auto-Accept 0.1.8、Marketplace Codex 26.1215.41732 和 macOS VS Code 1.151.1。macOS arm64 與 Windows x64 套件都通過 Auto-Accept 及磁碟修復重啟測試。另以 Auto-Accept 0.1.7 重測同版 Codex，確認兩個案例都回報相容性失敗。
+
+### GitHub Actions 的 Windows 驗證
+
+- [Windows 工作流程](https://github.com/kevintsengtw/codex-autoaccept-extension/actions/workflows/codex-compatibility.yml) 每兩小時在 GitHub 託管的 `windows-2025` runner 查詢 Windows x64 正式版。有待測版本時，下載正式版 VS Code 並啟動兩組獨立的 Windows extension host。命令與檔案核准經由本機模擬後端測試；**Repair on Disk and Reload** 的通知動作另由單元測試驗證，磁碟修復、重新啟動和還原則在 Windows 主機上驗證。
+- 工作流程快取保存已測版本與結果，測試失敗也會保存已確認的結果。工作流程摘要會列出 Codex、Auto-Accept、VS Code 版本和失敗階段。測試環境錯誤會標記失敗，待測版本留給下次排程重試。手動按 **Run workflow** 可強制重測最新版本。
+- 排程通知會送給設定排程的 GitHub 帳號，收取方式依該帳號的 [Actions 通知設定](https://github.com/settings/notifications)。GitHub 可能在公開儲存庫連續 60 天無活動後停用排程，可從 Actions 重新啟用。 [GitHub 排程通知說明](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs) · [GitHub 排程規則](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
