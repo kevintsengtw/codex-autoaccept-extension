@@ -20,3 +20,5 @@ console-probe/**
 .desktop-test/**
 .compatibility/**
 graphify-out/**
+
+copilot/**

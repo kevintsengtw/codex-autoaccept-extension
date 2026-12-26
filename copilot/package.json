@@ -1,0 +1,41 @@
+{
+  "name": "copilot-autoaccept",
+  "displayName": "GitHub Copilot Auto-Accept（繁體中文）",
+  "description": "非官方本機工具。管理 VS Code 的 Copilot 終端機與檔案核准規則，檢查環境及公司政策。",
+  "publisher": "local-tools",
+  "license": "MIT",
+  "version": "0.1.0",
+  "engines": { "vscode": "^1.104.0" },
+  "repository": { "type": "git", "url": "https://github.com/kevintsengtw/codex-autoaccept-extension.git", "directory": "copilot" },
+  "main": "./extension.js",
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": { "untrustedWorkspaces": { "supported": "limited", "description": "限制模式僅供診斷或移除已加入的規則。" } },
+  "categories": ["Other"],
+  "contributes": {
+    "commands": [
+      { "command": "copilotAutoAccept.toggle", "title": "Copilot Auto-Accept: 切換自動核准" },
+      { "command": "copilotAutoAccept.diagnose", "title": "Copilot Auto-Accept: 環境與公司政策診斷" },
+      { "command": "copilotAutoAccept.policy", "title": "Copilot Auto-Accept: 開啟 VS Code 原生政策診斷" },
+      { "command": "copilotAutoAccept.preview", "title": "Copilot Auto-Accept: 預覽規則（Dry Run）" },
+      { "command": "copilotAutoAccept.log", "title": "Copilot Auto-Accept: 顯示操作紀錄" }
+    ],
+    "configuration": {
+      "title": "Copilot Auto-Accept",
+      "properties": {
+        "copilotAutoAccept.testCommands": {
+          "type": "array", "scope": "machine", "items": { "type": "string" }, "default": [],
+          "description": "額外候選命令。支援 npm run 腳本名、dotnet test 或 dotnet build 加簡單引數。需手動勾選。腳本可執行專案程式碼。"
+        },
+        "copilotAutoAccept.fileNames": {
+          "type": "array", "scope": "machine", "items": { "type": "string" }, "default": [],
+          "description": "額外候選檔名，例如 MyApp.csproj。限簡單檔名，支援 cs、csproj、ts、js、md、txt。勾選後適用於各工作區的同名檔案。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/rules.test.js",
+    "package": "vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.1.0.vsix"
+  }
+}
