@@ -2,6 +2,7 @@ const vscode = require('vscode');
 const fs = require('node:fs');
 const path = require('node:path');
 const {terminal, edits, candidates, blockers, plan, change} = require('./rules');
+const sessions = require('./session');
 const policyCommand = 'workbench.action.showPolicyDiagnostics';
 const prefix = 'copilotAutoAccept.';
 const config = () => vscode.workspace.getConfiguration();
@@ -34,10 +35,16 @@ async function diagnostics(state, version) {
   const native = (await vscode.commands.getCommands(true)).includes(policyCommand);
   const eligibility = env.get('chat.tools.eligibleForAutoApproval');
   const approval = env.get('chat.defaultConfiguration')?.approvals;
+  const localApp = process.platform === 'win32' && process.env.LOCALAPPDATA;
+  const spectraFile = localApp && path.join(localApp, 'Spectra', 'spectra.exe');
+  const commands = await vscode.commands.getCommands(false);
+  const limits = sessions.restrictions(env);
   const lines = [
     'Copilot Auto-Accept ' + version + ' ｜ ' + state,
     'VS Code ' + vscode.version + ' ｜ ' + process.platform + ' ' + process.arch + ' ｜ ' + vscode.env.language,
     'GitHub.copilot-chat ｜ ' + copilotVersion(),
+    'Spectra 固定路徑 ｜ ' + (!spectraFile ? '不適用或位置未知' :
+      fs.statSync(spectraFile,{throwIfNoEntry:false})?.isFile() ? '檔案存在，尚未執行或驗證來源' : '找不到檔案，請確認安裝位置'),
     '工作區信任 ｜ ' + yes(env.trusted),
     '本機資料夾 ｜ ' + (env.local ? '是' : '否，請檢查是否為空白視窗、遠端或虛擬工作區'),
     '', '目前生效的設定（包含預設值、個人設定與管理政策的影響）',
@@ -47,8 +54,11 @@ async function diagnostics(state, version) {
     '全域核准 ChatToolsAutoApprove ｜ ' + yes(env.get('chat.tools.global.autoApprove')),
     '終端機規則 ChatToolsTerminalEnableAutoApprove ｜ ' + yes(env.get('chat.tools.terminal.enableAutoApprove')),
     '工具限制 ChatToolsEligibleForAutoApproval ｜ ' + (eligibility ? Object.values(eligibility).filter(x=>x===false).length + ' 項設為 false' : '無法判定'),
-    '掛鉤 ChatHooks ｜ ' + yes(env.get('chat.useHooks')) + '（此套件不使用掛鉤）',
+    '掛鉤 ChatHooks ｜ ' + yes(env.get('chat.useHooks')) + '',
     '僅允許受管理掛鉤 ｜ ' + yes(env.get('chat.hooks.allowManagedOnly')),
+    '接受工具命令 ｜ ' + (commands.includes('workbench.action.chat.acceptTool') ? '可見，無法指定唯一請求，未呼叫' : '未列出'),
+    '工作階段掛鉤 ｜ ' + (limits.length ? limits.join('、') : '可嘗試，須確認實際收到事件'),
+    'Node.js 常用位置 ｜ ' + (sessions.nodePath() ? '已找到' : '啟用時請指定 node 執行檔'),
     '原生政策診斷 ｜ ' + (native ? '可從本套件選單開啟' : '此版本未提供，請在設定搜尋 @policy'),
     '', '本套件新增規則的條件'
   ];
@@ -78,9 +88,13 @@ exports.activate = context => {
         keys.every(k => env.read(group)?.[k] === true && env.get(group)?.[k] === true)) ? 'ON' : '待檢查';
     } catch { return '紀錄異常'; }
   }
+  let generation=0;
+  let live, starting=false, disposed=false, expiry, bound=false, count=0, previewMode=false;
+  const sessionState=()=>!live?'OFF':(previewMode?'預覽':'自動')+(bound?' '+count:' 待綁定');
   function refresh() {
-    status.text = '$(checklist) Copilot 核准 ' + state();
-    status.tooltip = '管理此設定檔的核准規則，或查看公司政策與環境診斷。ON 表示規則已寫入。';
+    const mode = state();
+    status.text = '$(checklist) Copilot ' + sessionState() + ' ｜ 規則 ' + mode + ' · ' + context.extension.packageJSON.version;
+    status.tooltip = '工作階段與既有規則獨立。數字為掛鉤決策次數，並非執行成功次數。';
   }
   status.name = 'Copilot Auto-Accept';
   status.command = prefix + 'menu';
@@ -90,14 +104,72 @@ exports.activate = context => {
     vscode.workspace.onDidGrantWorkspaceTrust(refresh),vscode.workspace.onDidChangeWorkspaceFolders(refresh),
     vscode.window.onDidChangeWindowState(refresh));
 
+  function stopSession() {
+    generation++;
+    const current=live;
+    live=undefined;
+    clearTimeout(expiry);
+    if(!current) return;
+    try { current.stop(); record('工作階段已停止'); }
+    catch { record('工作階段已停止，請檢查使用者掛鉤是否殘留'); }
+    refresh();
+  }
+  const ready=()=>!disposed && vscode.workspace.workspaceFolders?.length===1 &&
+    !sessions.restrictions(env).length;
+  context.subscriptions.push({dispose(){disposed=true;stopSession();}},
+    vscode.workspace.onDidChangeWorkspaceFolders(stopSession),
+    vscode.workspace.onDidChangeConfiguration(()=>{if(live && !ready()) stopSession();}));
+  async function toggleSession(preview) {
+    if(live) return stopSession();
+    if(starting) return;
+    starting=true;
+    try {
+      const workspace=vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      const epoch=generation;
+      const deadline=Date.now()+30*60*1000;
+      const allowed=()=>generation===epoch && Date.now()<deadline && ready() && workspace===vscode.workspace.workspaceFolders[0].uri.fsPath;
+      if(!workspace || !allowed()) throw Error(sessions.restrictions(env).join('、') || '請開啟單一信任的本機資料夾。');
+      const directory=sessions.hooksFolder();
+      let node=sessions.nodePath();
+      if(!node) {
+        const selection=await vscode.window.showOpenDialog({canSelectMany:false,title:'指定信任的 Node.js 18+ 執行檔（node 或 node.exe）'});
+        if(!selection) return;
+        node=selection[0].fsPath;
+        if(!/^node(?:\.exe)?$/i.test(path.basename(node))) throw Error('需要 Node.js。');
+      }
+      const action=preview?'啟動預覽':'啟動工作階段';
+      const warning=preview?'僅計數，不傳回允許。':'綁定後可連續執行任意 PowerShell 或 Bash 程式碼，包括寫檔和對外操作。風險比對可能漏判。只限公司允許自動核准的環境。';
+      if(await vscode.window.showWarningMessage('啟用 30 分鐘的 Copilot 工作階段掛鉤？',
+        {modal:true,detail:warning+'\n暫時在 '+directory+' 新增掛鉤。其他 Copilot 工作階段也可能呼叫本機程式，僅綁定的資料夾與工作階段可取得決策。\n'+node+'\n'+workspace},action)!==action) return;
+      previewMode=preview; bound=false; count=0;
+      const notify=event=>{
+        if(event==='bound') bound=true;
+        if(['allow','preview'].includes(event)) count++;
+        record(({bound:'已綁定單一工作階段',allow:'傳回單次允許',preview:'預覽命中，保留原流程',review:'需審閱，保留原流程'})[event]);
+        refresh();
+      };
+      live=await sessions.start({directory,storage:dir,workspace,node,preview,allowed,notify});
+      expiry=setTimeout(stopSession,Math.max(0,deadline-Date.now()));
+      record('等待工作階段綁定');
+      refresh();
+      const prompt='CAA-'+live.code+' 請只執行一次 git status，回報結果。';
+      const copy='複製綁定提示詞';
+      const answer=await vscode.window.showInformationMessage('請在新的本機 Copilot 聊天送出以下文字',
+        {modal:true,detail:prompt+'\n\n等待狀態列從「待綁定」變成數字。若無變化，查看 /hooks，請勿假設已啟用。'},copy);
+      if(answer!==copy || !live) return stopSession();
+      await vscode.env.clipboard.writeText(prompt);
+    } catch(e) {stopSession();throw e;}
+    finally {starting=false;}
+  }
+
   async function select(preview) {
     const choices = candidates(env.read(prefix+'testCommands'),env.read(prefix+'fileNames'));
     const selected = await vscode.window.showQuickPick(choices.map(item => ({
-      ...item,description:groupName(item.group),detail:item.group===terminal ? '比對單一子命令，建置與測試可執行專案程式碼' : '各工作區同名檔案，仍受系統限制'
+      ...item,description:groupName(item.group),detail:'detail' in item ? item.detail : (item.group===terminal ? '比對單一子命令，建置與測試可執行專案程式碼' : '各工作區同名檔案，仍受系統限制')
     })), {canPickMany:true, title:preview ? '預覽候選規則，不寫入設定' : '勾選要自動核准的規則，按 Enter 繼續',
       placeHolder:'可在使用者設定 copilotAutoAccept 新增候選項目'});
     if (!selected?.length) return;
-    const detail = selected.map(i=>groupName(i.group)+'  '+i.key).join('\n');
+    const detail = selected.map(i=>'keys' in i ? i.label+'\n'+i.keys.join('\n') : groupName(i.group)+'  '+i.key).join('\n');
     if (preview) {
       let result = '可以嘗試加入';
       try { plan(env,selected); } catch(e) { result = e.message; }
@@ -118,7 +190,7 @@ exports.activate = context => {
       fs.unlinkSync(file);
       throw e;
     }
-    record('已加入 ' + selected.length + ' 條使用者規則');
+    record('已加入 ' + entries.flatMap(e=>e.keys).length + ' 條使用者規則');
   }
   let busy = false;
   async function toggle() {
@@ -137,18 +209,37 @@ exports.activate = context => {
     } finally { busy=false; refresh(); }
   }
   const actions = {
+    session:()=>toggleSession(false), observe:()=>toggleSession(true), stop:stopSession,
+    spectraHelp:async()=>{
+      const prompt = String.raw`請在 Windows PowerShell 只執行一次 & "$env:LOCALAPPDATA\Spectra\spectra.exe" list 並回報結果。請直接使用這個路徑，不要設定變數、串接其他指令或修改 PATH。若檔案不存在，請停止並告訴我。`;
+      const action = '複製提示詞';
+      if (await vscode.window.showInformationMessage('測試 Spectra 固定路徑',
+        {modal:true,detail:'先確認診斷顯示檔案存在，且信任該執行檔，再勾選固定路徑規則。變數賦值可能觸發手動核准。以下文字可貼到新聊天。\n\n'+prompt},action) === action) {
+        await vscode.env.clipboard.writeText(prompt);
+      }
+    },
+    showRules:async()=>{
+      const keys=ledger().flatMap(e=>e.keys);
+      await vscode.window.showInformationMessage('本套件管理的規則（'+keys.length+' 條）',
+        {modal:true,detail:(keys.join('\n') || '尚未加入規則。')+'\n\n分號和管線可能分成多個子命令。若有未涵蓋的操作、政策要求或解析限制，仍會詢問。要重選請先關閉再開啟。'});
+    },
     toggle, preview:()=>select(true), log:()=>log.show(),
-    diagnose:()=>diagnostics(state(),context.extension.packageJSON.version),
+    diagnose:()=>diagnostics(sessionState()+' ｜ 規則 '+state(),context.extension.packageJSON.version),
     policy:async()=> (await vscode.commands.getCommands(true)).includes(policyCommand)
       ? vscode.commands.executeCommand(policyCommand) : vscode.commands.executeCommand('workbench.action.openSettings','@policy'),
     menu:async()=>{
       const item = await vscode.window.showQuickPick([
+        ...(live?[{label:'立即停止工作階段',id:'stop'}]:[
+          {label:'啟動單一工作階段自動核准',id:'session'},
+          {label:'工作階段預覽（不核准）',id:'observe'}]),
         {label:'環境與公司政策診斷',id:'diagnose'},
         {label:state()==='OFF'?'開啟並選取規則':'關閉並移除規則',id:'toggle'},
+        {label:'測試 Spectra 固定路徑（複製提示詞）',id:'spectraHelp'},
+        {label:'查看本套件管理的規則',id:'showRules'},
         {label:'預覽規則（Dry Run）',id:'preview'},
         {label:'開啟 VS Code 原生政策診斷',id:'policy'},
         {label:'顯示操作紀錄',id:'log'}
-      ],{title:'Copilot Auto-Accept ｜ '+state()});
+      ],{title:'Copilot Auto-Accept ｜ '+sessionState()+' ｜ 規則 '+state()});
       if(item) return actions[item.id]();
     }
   };

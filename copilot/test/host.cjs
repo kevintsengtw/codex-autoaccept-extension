@@ -35,7 +35,7 @@ exports.run = async () => {
     assert.equal(env.read('copilotProbe.guard'),before['copilotProbe.guard']);
     assert.ok(before['copilotProbe.guard']);
     const choices = candidates();
-    const entries=plan(env,[choices[0],choices.at(-1)]);
+    const entries=plan(env,[choices[0],...choices.filter(item=>item.label.startsWith("Spectra")),choices.at(-1)]);
     try {
       await change(env,entries,true);
       assert.equal(settings()[terminal][choices[0].key],true);
@@ -44,6 +44,18 @@ exports.run = async () => {
       assert.equal(env.get(terminal).rm,false);
     } finally { await change(env,entries,false); }
     assert.deepEqual(settings(),before);
+    // Exercise the packaged session component without touching the user's hook folder.
+    const api=require(path.join(ext.extensionPath,'session.js'));
+    const directory=path.join(root,'test-hooks');
+    const live=await api.start({directory,storage:path.join(root,'test-worker'),
+      workspace:path.join(root,'workspace'),node:api.nodePath() || process.execPath,
+      allowed:()=>true,preview:true,notify:()=>{}});
+    const hook=path.join(directory,api.hookName);
+    try {
+      assert.ok(JSON.parse(fs.readFileSync(hook,'utf8')).hooks.preToolUse.length);
+    } finally {live.stop();}
+    assert.ok(!fs.existsSync(hook));
+    output.sessionCleanup=true;
     output.restored = true;
     output.ok = true;
   } catch(e) { output.error=e.message; throw e; }

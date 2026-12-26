@@ -31,3 +31,4 @@ desktop-probe/windows-test-results/
 # Independent console-probe 0.2.x builds.
 console-probe/**/bin/
 console-probe/**/obj/
+.codex-attachments/

@@ -98,13 +98,13 @@ test('繁中選單、預覽、取消、啟用、關閉與寫入失敗還原',asy
       onDidChangeWindowState:noop, showErrorMessage:msg=>errors.push(msg),
       showWarningMessage:()=>confirm?'加入規則':undefined,
       showInformationMessage:()=>confirm?'移除規則':undefined,
-      showQuickPick:(items,opts)=>opts.canPickMany?[items[0],items.at(-1)]:items[1]}
+      showQuickPick:(items,opts)=>opts.canPickMany?[items[0],items.at(-1)]:items.find(i=>i.id==='toggle')}
   };
   const source=fs.readFileSync(require.resolve('../extension.js'),'utf8');
   const plugin={};
   require('node:vm').compileFunction(source,['exports','require'])(plugin,
-    key=>key==='vscode'?mock:key==='./rules'?require('../rules'):require(key));
-  plugin.activate({globalStorageUri:{fsPath:root},subscriptions:[]});
+    key=>key==='vscode'?mock:key==='./rules'?require('../rules'):key==='./session'?require('../session'):require(key));
+  plugin.activate({extension:{packageJSON:require('../package.json')},globalStorageUri:{fsPath:root},subscriptions:[]});
   const toggle=commands[status.command];
   await commands['copilotAutoAccept.preview']();
   await toggle();
@@ -124,4 +124,37 @@ test('繁中選單、預覽、取消、啟用、關閉與寫入失敗還原',asy
   assert.match(status.text,/OFF/);
   assert.equal(env.read(terminal),undefined);
   assert.deepEqual(fs.readdirSync(root),[]);
+});
+
+test('Spectra 查詢規則分別比對 PowerShell 子命令，排除額外動作',async()=>{
+  const env=fixture();
+  const group=sample.find(i=>i.label.startsWith('Spectra'));
+  const entries=plan(env,[group]);
+  await change(env,entries,true);
+  const patterns=Object.keys(env.read(terminal)).map(key=>new RegExp(key.slice(1,-2),'i'));
+  const matches=text=>patterns.some(re=>re.test(text));
+  for(const part of ['spectra --version','spectra list','spectra decisions "README" --json',
+    'Select-Object -First 40','spectra decisions "sample README" --json','Select-Object -First 5',
+    'Get-ChildItem docs\\spectra\\changes\\01-example -Recurse','% FullName',
+    'Select-Object -ExpandProperty FullName']) assert.ok(matches(part),part);
+  for(const part of ['spectra delete','spectra list; echo hi','spectra decisions "$(whoami)" --json',
+    'spectra list > out','Get-ChildItem docs/spectra/changes/.. -Recurse','% OtherMethod',
+    'spectra decisions "text" --json | another']) assert.ok(!matches(part),part);
+  await change(env,entries,false);
+  assert.equal(env.read(terminal),undefined);
+});
+
+test('固定路徑僅接受直接呼叫，包含解析器保留的管線前空白',async()=>{
+  const env=fixture();
+  const group=sample.find(i=>i.label.startsWith('Spectra 固定'));
+  const entries=plan(env,[group]);
+  await change(env,entries,true);
+  const patterns=Object.keys(env.read(terminal)).map(k=>new RegExp(k.slice(1,-2),'i'));
+  const matches=text=>patterns.some(re=>re.test(text));
+  const exe=String.raw`& "$env:LOCALAPPDATA\Spectra\spectra.exe"`;
+  for(const args of ['list','--version','decisions "README" --json ']) assert.ok(matches(exe+' '+args));
+  for(const line of ['& $s list',exe+' list; echo 1',exe+' delete',exe.replace('spectra.exe','other.exe')+' list',
+    exe+' decisions "$(whoami)" --json', 'spectra list']) assert.ok(!matches(line));
+  await change(env,entries,false);
+  assert.equal(env.read(terminal),undefined);
 });
