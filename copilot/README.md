@@ -1,5 +1,7 @@
 # GitHub Copilot Auto-Accept（繁體中文測試版）
 
+**[下載 copilot-autoaccept-0.1.0.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.1.0.vsix)** · [核對 SHA-256](../artifacts/SHA256SUMS)
+
 獨立的非官方 VS Code 擴充套件 `local-tools.copilot-autoaccept`。第一次安裝預設 OFF。使用 VS Code 內建終端機與檔案編輯規則，不修改 Codex、Copilot 或 VS Code 程式檔。套件不連網，也不讀取聊天內容、帳號或權杖。
 
 ## 在個人和公司電腦各測一次
