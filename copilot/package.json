@@ -1,10 +1,10 @@
 {
   "name": "copilot-autoaccept",
   "displayName": "GitHub Copilot Auto-Accept（繁體中文）",
-  "description": "非官方本機工具。管理 VS Code 的 Copilot 終端機與檔案核准規則，檢查環境及公司政策。",
+  "description": "非官方本機工具。Windows 前景視窗的終端機單次核准，含環境與政策診斷。",
   "publisher": "local-tools",
   "license": "MIT",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "engines": { "vscode": "^1.104.0" },
   "repository": { "type": "git", "url": "https://github.com/kevintsengtw/codex-autoaccept-extension.git", "directory": "copilot" },
   "main": "./extension.js",
@@ -14,10 +14,11 @@
   "categories": ["Other"],
   "contributes": {
     "commands": [
+      { "command": "copilotAutoAccept.rules", "title": "Copilot Auto-Accept: 管理舊版規則（加入或移除）" },
       { "command": "copilotAutoAccept.session", "title": "Copilot Auto-Accept: 啟動或停止單一工作階段核准" },
       { "command": "copilotAutoAccept.observe", "title": "Copilot Auto-Accept: 啟動或停止工作階段預覽" },
-      { "command": "copilotAutoAccept.stop", "title": "Copilot Auto-Accept: 立即停止工作階段" },
-      { "command": "copilotAutoAccept.toggle", "title": "Copilot Auto-Accept: 切換自動核准" },
+      { "command": "copilotAutoAccept.stop", "title": "Copilot Auto-Accept: 停止前景核准與工作階段" },
+      { "command": "copilotAutoAccept.toggle", "title": "Copilot Auto-Accept: 切換自動核准（Windows 前景）" },
       { "command": "copilotAutoAccept.diagnose", "title": "Copilot Auto-Accept: 環境與公司政策診斷" },
       { "command": "copilotAutoAccept.policy", "title": "Copilot Auto-Accept: 開啟 VS Code 原生政策診斷" },
       { "command": "copilotAutoAccept.preview", "title": "Copilot Auto-Accept: 預覽規則（Dry Run）" },
@@ -38,7 +39,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/rules.test.js test/session.test.js",
-    "package": "vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.2.0.vsix"
+    "test": "node --test test/rules.test.js test/session.test.js test/windows.test.js",
+    "package": "vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.3.0.vsix"
   }
 }

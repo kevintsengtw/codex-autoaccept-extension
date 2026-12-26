@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {terminal, edits, candidates, blockers, plan, change} = require('./rules');
 const sessions = require('./session');
+const windows = require('./windows');
 const policyCommand = 'workbench.action.showPolicyDiagnostics';
 const prefix = 'copilotAutoAccept.';
 const config = () => vscode.workspace.getConfiguration();
@@ -11,6 +12,7 @@ const env = {
   get local() { return !vscode.env.remoteName && !!vscode.workspace.workspaceFolders?.length &&
     vscode.workspace.workspaceFolders.every(f => f.uri.scheme === 'file'); },
   get: key => config().get(key),
+  inspect: key => config().inspect(key),
   read: key => config().inspect(key)?.globalValue,
   write: (key, value) => config().update(key, value, vscode.ConfigurationTarget.Global)
 };
@@ -31,7 +33,7 @@ function copilotVersion() {
   return '目前擴充主機未列出，請檢查安裝與啟用狀態';
 }
 
-async function diagnostics(state, version) {
+async function diagnostics(state, version, cardState) {
   const native = (await vscode.commands.getCommands(true)).includes(policyCommand);
   const eligibility = env.get('chat.tools.eligibleForAutoApproval');
   const approval = env.get('chat.defaultConfiguration')?.approvals;
@@ -57,6 +59,8 @@ async function diagnostics(state, version) {
     '掛鉤 ChatHooks ｜ ' + yes(env.get('chat.useHooks')) + '',
     '僅允許受管理掛鉤 ｜ ' + yes(env.get('chat.hooks.allowManagedOnly')),
     '接受工具命令 ｜ ' + (commands.includes('workbench.action.chat.acceptTool') ? '可見，無法指定唯一請求，未呼叫' : '未列出'),
+    'Windows 前景核准 ｜ ' + windows.descriptions[cardState],
+    '前景核准限制 ｜ ' + (process.platform!=='win32' ? '只支援 Windows 桌面本機視窗' : windows.restrictions(env).join('、') || '未偵測到已知限制，仍需遵守公司政策'),
     '工作階段掛鉤 ｜ ' + (limits.length ? limits.join('、') : '可嘗試，須確認實際收到事件'),
     'Node.js 常用位置 ｜ ' + (sessions.nodePath() ? '已找到' : '啟用時請指定 node 執行檔'),
     '原生政策診斷 ｜ ' + (native ? '可從本套件選單開啟' : '此版本未提供，請在設定搜尋 @policy'),
@@ -91,13 +95,50 @@ exports.activate = context => {
   let generation=0;
   let live, starting=false, disposed=false, expiry, bound=false, count=0, previewMode=false;
   const sessionState=()=>!live?'OFF':(previewMode?'預覽':'自動')+(bound?' '+count:' 待綁定');
+  let stopCards, acknowledged=false, switching=false, cardState='off', attempts=0, marker;
+  const onWindows=process.platform==='win32';
   function refresh() {
-    const mode = state();
-    status.text = '$(checklist) Copilot ' + sessionState() + ' ｜ 規則 ' + mode + ' · ' + context.extension.packageJSON.version;
-    status.tooltip = '工作階段與既有規則獨立。數字為掛鉤決策次數，並非執行成功次數。';
+    const label=!marker?(cardState==='off'?'OFF':'OFF · 未完成'):cardState==='marker'?'找不到視窗':['starting','ready'].includes(cardState)?'辨識中':
+      cardState==='background'?'暫停':
+      ['title','disabled','buttons','restricted','multiple','scope','complex','unavailable'].includes(cardState)?'ON · 手動':
+      cardState==='duplicate'?'ON · 已嘗試':'ON ('+attempts+')';
+    const legacy=state()==='OFF'?'':' ｜ 舊規則 '+state();
+    status.text = onWindows && !live ? '$(check-all) Copilot Auto-Accept: '+label+legacy :
+      '$(checklist) Copilot ' + sessionState() + ' ｜ 規則 ' + state();
+    status.accessibilityInformation={label:marker || status.text,role:'button'};
+    status.tooltip = 'Copilot Auto-Accept '+context.extension.packageJSON.version+'\n'+
+      (onWindows && !live ? windows.descriptions[cardState]+'。點擊切換前景核准。F1 可開啟診斷。' :
+        '工作階段與既有規則獨立。數字為掛鉤決策次數。');
+  }
+  function updateCards(code,n,id) {
+    if(code!==cardState) record('前景核准 ｜ '+windows.descriptions[code]);
+    cardState=code; attempts=n; marker=id;
+    if(!id) stopCards=undefined;
+    refresh();
+    if(!id && code!=='off') void vscode.window.showWarningMessage(windows.descriptions[code]);
+  }
+  const stopForeground=()=>stopCards?.();
+  async function foreground() {
+    if(stopCards) return stopForeground();
+    if(live) return stopSession();
+    if(switching || starting) return;
+    switching=true;
+    try {
+      if(!onWindows) throw Error('前景核准需要 Windows 桌面版 VS Code。');
+      const check=()=>!disposed && !live && windows.restrictions(env).length===0;
+      if(!check()) throw Error(windows.restrictions(env).join('、') || '目前無法啟用。');
+      if(!acknowledged) {
+        const yes='啟用前景核准';
+        const choice=await vscode.window.showWarningMessage('允許自動按下本視窗終端機卡片的「允許一次」？',
+          {modal:true,detail:'包括目前與後續顯示的命令。切換聊天也會生效，可能寫檔、刪檔或傳送資料。套件無法驗證命令內容、聊天身分或所有管理政策。只有在允許自動核准且信任本視窗所有聊天時才開啟。點狀態列可停止。'},yes);
+        if(choice!==yes || !check()) return;
+        acknowledged=true;
+      }
+      stopCards=windows.watch({allowed:check,focused:()=>vscode.window.state.focused,update:updateCards});
+    } finally {switching=false;}
   }
   status.name = 'Copilot Auto-Accept';
-  status.command = prefix + 'menu';
+  status.command = prefix + (onWindows?'toggle':'menu');
   refresh();
   status.show();
   context.subscriptions.push(status,log,vscode.workspace.onDidChangeConfiguration(refresh),
@@ -116,10 +157,11 @@ exports.activate = context => {
   }
   const ready=()=>!disposed && vscode.workspace.workspaceFolders?.length===1 &&
     !sessions.restrictions(env).length;
-  context.subscriptions.push({dispose(){disposed=true;stopSession();}},
-    vscode.workspace.onDidChangeWorkspaceFolders(stopSession),
-    vscode.workspace.onDidChangeConfiguration(()=>{if(live && !ready()) stopSession();}));
+  context.subscriptions.push({dispose(){disposed=true;stopForeground();stopSession();}},
+    vscode.workspace.onDidChangeWorkspaceFolders(()=>{stopForeground();stopSession();}),
+    vscode.workspace.onDidChangeConfiguration(()=>{if(live && !ready()) stopSession(); if(stopCards && windows.restrictions(env).length) stopForeground();}));
   async function toggleSession(preview) {
+    if(stopCards || switching) throw Error('請先關閉前景核准。');
     if(live) return stopSession();
     if(starting) return;
     starting=true;
@@ -209,7 +251,7 @@ exports.activate = context => {
     } finally { busy=false; refresh(); }
   }
   const actions = {
-    session:()=>toggleSession(false), observe:()=>toggleSession(true), stop:stopSession,
+    session:()=>toggleSession(false), observe:()=>toggleSession(true), stop:()=>{stopForeground();stopSession();},
     spectraHelp:async()=>{
       const prompt = String.raw`請在 Windows PowerShell 只執行一次 & "$env:LOCALAPPDATA\Spectra\spectra.exe" list 並回報結果。請直接使用這個路徑，不要設定變數、串接其他指令或修改 PATH。若檔案不存在，請停止並告訴我。`;
       const action = '複製提示詞';
@@ -223,8 +265,8 @@ exports.activate = context => {
       await vscode.window.showInformationMessage('本套件管理的規則（'+keys.length+' 條）',
         {modal:true,detail:(keys.join('\n') || '尚未加入規則。')+'\n\n分號和管線可能分成多個子命令。若有未涵蓋的操作、政策要求或解析限制，仍會詢問。要重選請先關閉再開啟。'});
     },
-    toggle, preview:()=>select(true), log:()=>log.show(),
-    diagnose:()=>diagnostics(sessionState()+' ｜ 規則 '+state(),context.extension.packageJSON.version),
+    toggle:onWindows?foreground:toggle, rules:toggle, preview:()=>select(true), log:()=>log.show(),
+    diagnose:()=>diagnostics(sessionState()+' ｜ 規則 '+state(),context.extension.packageJSON.version,cardState),
     policy:async()=> (await vscode.commands.getCommands(true)).includes(policyCommand)
       ? vscode.commands.executeCommand(policyCommand) : vscode.commands.executeCommand('workbench.action.openSettings','@policy'),
     menu:async()=>{
@@ -233,7 +275,7 @@ exports.activate = context => {
           {label:'啟動單一工作階段自動核准',id:'session'},
           {label:'工作階段預覽（不核准）',id:'observe'}]),
         {label:'環境與公司政策診斷',id:'diagnose'},
-        {label:state()==='OFF'?'開啟並選取規則':'關閉並移除規則',id:'toggle'},
+        {label:state()==='OFF'?'開啟並選取規則':'關閉並移除規則',id:'rules'},
         {label:'測試 Spectra 固定路徑（複製提示詞）',id:'spectraHelp'},
         {label:'查看本套件管理的規則',id:'showRules'},
         {label:'預覽規則（Dry Run）',id:'preview'},

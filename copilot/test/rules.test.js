@@ -98,14 +98,14 @@ test('繁中選單、預覽、取消、啟用、關閉與寫入失敗還原',asy
       onDidChangeWindowState:noop, showErrorMessage:msg=>errors.push(msg),
       showWarningMessage:()=>confirm?'加入規則':undefined,
       showInformationMessage:()=>confirm?'移除規則':undefined,
-      showQuickPick:(items,opts)=>opts.canPickMany?[items[0],items.at(-1)]:items.find(i=>i.id==='toggle')}
+      showQuickPick:(items,opts)=>opts.canPickMany?[items[0],items.at(-1)]:items.find(i=>i.id==='rules')}
   };
   const source=fs.readFileSync(require.resolve('../extension.js'),'utf8');
   const plugin={};
   require('node:vm').compileFunction(source,['exports','require'])(plugin,
-    key=>key==='vscode'?mock:key==='./rules'?require('../rules'):key==='./session'?require('../session'):require(key));
+    key=>key==='vscode'?mock:key==='./rules'?require('../rules'):key==='./session'?require('../session'):key==='./windows'?require('../windows'):require(key));
   plugin.activate({extension:{packageJSON:require('../package.json')},globalStorageUri:{fsPath:root},subscriptions:[]});
-  const toggle=commands[status.command];
+  const toggle=commands['copilotAutoAccept.rules'];
   await commands['copilotAutoAccept.preview']();
   await toggle();
   assert.match(status.text,/OFF/);

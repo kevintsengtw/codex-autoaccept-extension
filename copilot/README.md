@@ -1,16 +1,29 @@
-# GitHub Copilot Auto-Accept（繁體中文測試版）
+# Copilot Auto-Accept 0.3.0 繁中測試版
 
-**[下載 copilot-autoaccept-0.2.0.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.2.0.vsix)** · [核對 SHA-256](../artifacts/SHA256SUMS)
+[下載 Windows 測試版 VSIX](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.0.vsix) · [核對 SHA-256](../artifacts/SHA256SUMS)
 
-獨立的非官方 VS Code 擴充套件 `local-tools.copilot-autoaccept`。第一次安裝預設 OFF。使用 VS Code 內建終端機與檔案編輯規則，不修改 Codex、Copilot 或 VS Code 程式檔。工作階段模式會在本機處理 Copilot 交給掛鉤的事件。不外傳資料，不保存聊天或命令內容。
+## Windows 前景核准
 
-## 在公司 Windows 電腦安裝
+1. 若舊版顯示「規則 ON」，先從舊版選單關閉規則。升級後也可以按 F1 搜尋「管理舊版規則」移除。停用工作階段掛鉤，再從「擴充功能」→「…」→「從 VSIX 安裝」選取 0.3.0 並重新載入。
+2. 在信任的本機測試資料夾開啟 Copilot。保持 VS Code 在前景，讓普通終端機核准卡片可見。點右下角 **Copilot Auto-Accept: OFF**，每次開啟視窗首次使用會說明風險，確認後開始。已經顯示的卡片也會處理。再點一下即可停止。
+3. 先用無副作用的測試命令，例如請 Copilot 執行 PowerShell 的 `$n = 42; Write-Output $n`。若出現「允許一次」，確認卡片消失且輸出為 42。再測試兩次並切 OFF 重試。未出現卡片的命令不能證明自動核准成功。
 
-1. 下載上方的 VSIX。若要核對檔案，在下載資料夾開啟 PowerShell 執行 `Get-FileHash .\copilot-autoaccept-0.2.0.vsix -Algorithm SHA256`，與上方 SHA-256 清單的同名項目比對。
-2. 在 VS Code 按 `Ctrl+Shift+X`，點擴充功能面板的「…」→「從 VSIX 安裝…」。選擇下載的檔案並重新載入視窗。
-3. 確認狀態列版本為 **0.2.0**。請先依下節測試預覽模式。若公司限制安裝或使用掛鉤，請依公司流程辦理。
+**只有在允許自動核准且信任此視窗所有聊天時才開啟。** 這個模式辨識畫面中的終端機確認，無法驗證完整命令或聊天 ID。切換對話後仍會處理同視窗內符合條件的卡片，命令可能刪檔、傳送資料或修改環境。請勿在公司要求逐筆人工審核時啟用。停止不會撤回已送出的操作。舊版規則和這個開關各自獨立。
 
-已在 macOS 繁中 VS Code 1.151.1 驗證套件載入、測試掛鉤清理與設定還原。工作階段核准使用模擬事件測試，公司 Windows 與實際 Copilot 工作階段仍待驗證。
+Windows 版會啟動內建 Windows PowerShell 與 UI Automation，不依賴 Node.js、Spectra 或 ChatHooks，不變更執行原則。只有帶有本視窗狀態列標記、唯一可見的工具確認群組、普通終端機標題、「允許一次」和「跳過」按鈕時才嘗試。會重驗視窗與控制項，按鈕結果不明時停止，不模擬按鍵。不處理背景、最小化、跨沙箱確認或一般 MCP 授權。部分受管理設定或明確的人工確認規則會阻止啟用。無法辨識全部管理政策。
+
+| 狀態 | 判讀 |
+| --- | --- |
+| ON (0) | 已辨識視窗，尚未送出按鈕操作。將滑鼠停在狀態列查看最近結果。 |
+| ON (1) | 已送出一次按鈕操作，仍須檢查卡片消失及終端機結果。 |
+| 暫停、找不到視窗 | 將 VS Code 移至前景，確認右下角開關可見。 |
+| ON · 手動、OFF · 未完成 | 沒有符合條件的按鈕或輔助程式失敗。按 F1 搜尋「Copilot Auto-Accept: 顯示操作紀錄」。 |
+
+此版只以模擬卡片驗證按鈕操作與停止流程。公司 Windows 電腦的實際 UI Automation 結構與連續核准仍待實測。程式不記錄聊天與終端機內容。macOS 保留舊版選單，Windows 可按 F1 使用其他功能。
+
+## 舊版功能
+
+以下是選用功能，Windows 前景核准不需設定這些項目。Windows 使用 F1 執行各命令，舊版狀態列選單說明只適用於 macOS 和 Linux。
 
 ## 0.2.0 工作階段自動核准（實驗功能）
 
@@ -47,7 +60,7 @@
 
 ## 測試傳統規則模式
 
-1. 在擴充功能面板的「…」選「從 VSIX 安裝…」，選取 `copilot-autoaccept-0.2.0.vsix`。適用桌面版 VS Code 1.104 以上，建議先使用 1.151.1。公司若限制安裝，請依公司流程辦理。
+1. 在擴充功能面板的「…」選「從 VSIX 安裝…」，選取 `copilot-autoaccept-0.3.0.vsix`。適用桌面版 VS Code 1.104 以上，建議先使用 1.151.1。公司若限制安裝，請依公司流程辦理。
 2. 點右下角 **Copilot OFF ｜ 規則 OFF** → **環境與公司政策診斷**。也可按 F1 搜尋 `Copilot Auto-Accept`。先比較兩台電腦的版本、工作區信任、Agent、終端機規則、工具限制與新工作階段預設權限。
 3. 選 **開啟 VS Code 原生政策診斷** 查看政策來源。較舊版本會開啟設定的 `@policy` 篩選。自製摘要僅顯示有效值，無法證實某個值由公司強制指定。原生報告可能含有帳號、公司及本機路徑，請勿直接外傳。摘要可自行另存，套件不會上傳。
 4. 在信任的本機測試資料夾開新的 **Copilot** 工作階段，選「手動權限」。請它「只執行一次 dotnet --version 並回報版本」，記下 OFF 時有沒有詢問。也可以選已安裝的 node 或 npm。避免選擇一律允許。
@@ -80,4 +93,4 @@
 
 ## 建置
 
-在儲存庫根目錄安裝開發相依套件後執行 `npm --prefix copilot test` 和 `npm --prefix copilot run package`。VSIX 沒有外部執行期相依套件。
+在儲存庫根目錄安裝開發相依套件後執行 `npm --prefix copilot test` 和 `npm --prefix copilot run package`。卡片測試使用 Windows PowerShell 或 pwsh。
