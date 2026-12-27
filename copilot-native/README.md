@@ -1,7 +1,13 @@
-# Copilot Auto-Accept 0.3.2 繁中版
+# Copilot Auto-Accept 0.3.3 繁中版
 
-安裝 VSIX 後重新載入。點狀態列 OFF，確認「開啟」。若沿用舊版 ON 或待檢查，先點一次移除舊規則，再開啟。請在信任的本機資料夾使用。
+安裝後重新載入。若顯示「舊規則」，點一下移除舊版規則，再點 OFF 確認開啟。只對後續的新請求生效。ON 表示 VS Code 已讀回查詢規則，最終決定權仍在 VS Code。
 
-ON 表示 VS Code 已讀回使用者規則。支援 Spectra 版本、清單及簡單 decisions 查詢、部分清單篩選、git status、git status --short、dotnet --version、Get-Location。可請 Copilot 在終端機單獨執行 dotnet --version 測試。已顯示的卡片、變數呼叫、寫入或混合命令仍可能要求人工確認。由 VS Code 決定是否核准。沒有 PowerShell 輔助程式、背景點擊或掛鉤。
+本版以完整指令比對 README.md 查詢，支援以下形式。路徑限相對子目錄，搜尋字串使用單引號。支援可選的 cd 子目錄、foreach 變數 $f、Select-String、Get-Content、Count 統計、簡單行號輸出與部分管線。其他語法、混合寫入或權限要求可能仍需人工確認。
 
-這些規則可能同步至其他電腦，適用共用設定的其他視窗與代理程式。請先確認命令來源可信。點 ON 移除本套件管理且仍為 true 的規則。OFF 不影響 VS Code 內建規則。解除安裝前請先關閉。若公司停用終端機自動核准，請沿用人工確認。
+```powershell
+foreach($f in 'First\README.md','Second\README.md'){ "$f headings: $((Select-String -Path $f -Pattern '^## ').Count)"; Get-Content $f | Measure-Object }
+```
+
+仍支援 Spectra 版本、清單及簡單 decisions 查詢、git status、git status --short、dotnet --version、Get-Location。沒有 PowerShell 輔助程式或背景點擊。
+
+使用者規則可同步，適用共用設定的其他工作區與代理程式，請只在信任的環境使用。點 ON 移除本套件管理且未被修改的規則。OFF 不影響內建規則。解除安裝前先關閉。

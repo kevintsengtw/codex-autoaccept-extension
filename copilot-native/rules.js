@@ -1,3 +1,4 @@
+const readme=require('./readme');
 const terminal = 'chat.tools.terminal.autoApprove';
 const edits = 'chat.tools.edits.autoApprove';
 const groups = [terminal, edits];
@@ -83,15 +84,15 @@ async function change(env, entries, enable, attempted = []) {
     const next = {...original};
     if (enable) {
       plan(env, keys.map(key => ({group, key})));
-      for (const key of keys) next[key] = true;
+      for (const key of keys) next[key] = key===readme.key ? readme.value : true;
     } else {
-      for (const key of keys) if (next[key] === true) delete next[key];
+      for (const key of keys) if (readme.matchesRule(key,next[key])) delete next[key];
       if (Object.keys(next).length === Object.keys(original || {}).length) continue;
     }
     if (enable) attempted.push(entry);
     await env.write(group, absent && !Object.keys(next).length ? undefined : next);
-    if (keys.some(key => (env.read(group)?.[key] === true) !== enable ||
-        (enable && env.get(group)?.[key] !== true))) throw Error('設定讀回結果不符，請檢查政策及設定。');
+    if (keys.some(key => readme.matchesRule(key,env.read(group)?.[key]) !== enable ||
+        (enable && !readme.matchesRule(key,env.get(group)?.[key])))) throw Error('設定讀回結果不符，請檢查政策及設定。');
     changed++;
   }
   return changed;

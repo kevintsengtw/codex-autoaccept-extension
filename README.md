@@ -13,6 +13,7 @@
 | 成品 | 版本 | 用途 |
 | --- | --- | --- |
 | [codex-autoaccept-0.1.8.vsix](artifacts/codex-autoaccept-0.1.8.vsix) | 0.1.8 | VS Code 擴充套件 |
+| [copilot-autoaccept-0.3.3.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.3.vsix) | 0.3.3 | [README 查詢規則版](copilot-native/README.md)，新增部分 PowerShell foreach 與管線的整行比對。升級時點「舊規則」再點 OFF 開啟。仍受 VS Code 核准政策限制。 |
 | [copilot-autoaccept-0.3.2.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.2.vsix) | 0.3.2 | [查詢規則版](copilot-native/README.md)，單一開關，需 VS Code 允許終端機規則。取代 0.3.1，不含 PowerShell 輔助程式，不會代按「允許一次」。 |
 | [copilot-autoaccept-0.3.1.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.1.vsix) | 0.3.1 | GitHub Copilot 繁中測試版，支援 Windows 前景視窗的終端機單次核准，實機效果待驗證。[安裝與測試指南](copilot/README.md) |
 | [codex-autoaccept-cli-windows-0.1.16.zip](artifacts/codex-autoaccept-cli-windows-0.1.16.zip) | 0.1.16 | Windows Terminal 獨立 CLI 測試版 |

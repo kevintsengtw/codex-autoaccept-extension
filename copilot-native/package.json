@@ -4,7 +4,7 @@
   "description": "繁中版。單一開關管理 VS Code 允許的終端機查詢規則。",
   "publisher": "local-tools",
   "license": "MIT",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "engines": {
     "vscode": "^1.104.0"
   },
@@ -39,6 +39,6 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "package": "vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.3.2.vsix"
+    "package": "vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.3.3.vsix"
   }
 }
