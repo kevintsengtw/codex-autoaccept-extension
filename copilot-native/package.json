@@ -1,0 +1,44 @@
+{
+  "name": "copilot-autoaccept",
+  "displayName": "GitHub Copilot Auto-Accept（繁體中文）",
+  "description": "繁中版。單一開關管理 VS Code 允許的終端機查詢規則。",
+  "publisher": "local-tools",
+  "license": "MIT",
+  "version": "0.3.2",
+  "engines": {
+    "vscode": "^1.104.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kevintsengtw/codex-autoaccept-extension.git",
+    "directory": "copilot-native"
+  },
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "限制模式僅供診斷或移除已加入的規則。"
+    }
+  },
+  "categories": [
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "copilotAutoAccept.toggle",
+        "title": "Copilot Auto-Accept: 切換查詢自動核准"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.3.2.vsix"
+  }
+}
