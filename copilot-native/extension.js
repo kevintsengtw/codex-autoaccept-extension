@@ -1,25 +1,37 @@
 const vscode = require('vscode');
 const {watch} = require('./windows');
-const {removeLegacyRules} = require('./legacy');
+const {version} = require('./package.json');
 
 const action = 'copilotAutoAccept.toggle';
 const descriptions = {
-  off: '點擊開啟終端機「允許一次」',
-  starting: '正在啟動 Windows UI Automation',
-  ready: '正在辨識目前的 VS Code 視窗',
-  marker: '找不到此視窗的狀態列項目，請確認狀態列和 Copilot Auto-Accept 可見',
-  background: '切回此 VS Code 視窗後繼續',
-  idle: '正在等待 Copilot 的終端機確認卡片',
-  manual: '這張卡片需要人工處理',
-  duplicate: '已對這張卡片送出操作，等待畫面更新',
-  changed: '確認卡片已變更，等待下一次檢查',
-  invoked: '已按下「允許一次」',
-  error: '輔助程式已停止。點擊可重新啟動'
+  off: 'OFF｜點擊開啟終端機「允許一次」',
+  starting: 'S01｜正在啟動 Windows 輔助程式',
+  ready: 'S02｜輔助程式已啟動，等待辨識前景視窗',
+  background: 'W01｜切回此 VS Code 視窗後繼續',
+  'window-owner': 'W02｜前景視窗不屬於 VS Code',
+  'window-tree': 'W03｜讀不到 VS Code 視窗的無障礙樹',
+  'window-marker': 'W04｜找不到此視窗的狀態列標記，請確認狀態列可見',
+  'card-none': 'C01｜已辨識視窗，等待可見的 Copilot 確認卡片',
+  'card-multiple': 'C02｜有多張確認卡片或批次操作，請人工處理',
+  'card-title': 'C03｜已找到確認卡片，未辨識出一般終端機標題',
+  'card-restricted': 'C04｜此確認涉及額外權限，請人工處理',
+  'card-size': 'C05｜卡片超出掃描範圍，請人工處理',
+  'card-scope': 'C06｜無法確認卡片控制項的識別碼',
+  'button-missing': 'B01｜已找到一般終端機卡片，找不到唯一的「允許一次」或「跳過」',
+  'button-disabled': 'B02｜已找到按鈕，但按鈕尚未啟用',
+  'button-pattern': 'B03｜「允許一次」未提供 UI Automation Invoke',
+  candidate: 'A01｜已找到「允許一次」，正在重驗卡片',
+  changed: 'A02｜視窗或卡片已變更，等待下一次檢查',
+  attempting: 'A03｜正在向「允許一次」送出 UI Automation Invoke',
+  invoked: 'A04｜已送出「允許一次」操作，請看終端機執行結果',
+  duplicate: 'A05｜這張卡片已送出過操作，等待畫面更新',
+  error: '輔助程式已停止，點擊可重新啟動'
 };
 
 exports.activate = context => {
   const status = vscode.window.createStatusBarItem('copilotAutoAccept.status', vscode.StatusBarAlignment.Right, 99);
   const output = vscode.window.createOutputChannel('Copilot Auto-Accept');
+  output.appendLine('Copilot Auto-Accept ' + version + '｜VS Code ' + vscode.version + '｜' + vscode.env.language);
   status.name = 'Copilot Auto-Accept';
   status.command = action;
 
@@ -30,10 +42,10 @@ exports.activate = context => {
 
   function update(state, count, marker, detail) {
     if (!marker) stop = undefined;
-    const label = !marker ? 'OFF' : state === 'starting' ? '啟動中' : 'ON (' + count + ')';
+    const label = marker ? 'ON' : 'OFF';
     status.text = '$(check-all) Copilot Auto-Accept: ' + label;
     status.accessibilityInformation = {label: marker || 'Copilot Auto-Accept ' + label, role: 'button'};
-    status.tooltip = (detail || descriptions[state]) + (marker ? '。點擊可關閉。' : '');
+    status.tooltip = (detail || descriptions[state]) + (marker ? '\n已送出操作 ' + count + ' 次。點擊可關閉。' : '');
     if (state !== lastState) output.appendLine(descriptions[state] || state);
     lastState = state;
     if (detail) {
@@ -57,13 +69,12 @@ exports.activate = context => {
           {modal: true, detail: '此視窗中的一般終端機確認會自動執行，包括目前顯示與稍後出現的卡片。點狀態列即可關閉。'},
           enable);
         if (selected !== enable || !allowed()) return;
-        await removeLegacyRules(context.globalStorageUri.fsPath, vscode.workspace.getConfiguration(), vscode.ConfigurationTarget.Global);
         consented = true;
       }
       if (allowed()) stop = watch({allowed, focused: () => vscode.window.state.focused, update});
     } catch (error) {
-      output.appendLine(error instanceof Error ? error.name : 'Error');
-      void vscode.window.showErrorMessage('無法啟動 Copilot Auto-Accept，請檢查舊版規則或 Windows 輔助程式。');
+      output.appendLine('S01｜Windows 輔助程式啟動失敗。');
+      void vscode.window.showErrorMessage('無法啟動 Copilot Auto-Accept，請檢查 Windows 輔助程式。');
     } finally {
       toggling = false;
     }

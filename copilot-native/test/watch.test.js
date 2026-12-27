@@ -1,14 +1,11 @@
 const assert = require('node:assert/strict');
 const {EventEmitter} = require('node:events');
-const fs = require('node:fs/promises');
-const os = require('node:os');
 const path = require('node:path');
 const {PassThrough} = require('node:stream');
 const test = require('node:test');
 const {watch} = require('../windows');
-const {removeLegacyRules} = require('../legacy');
 
-function scenario(t, focusAfterScan = true) {
+function scenario(t, {focusAfterScan = true, invokeFails = false} = {}) {
   const child = Object.assign(new EventEmitter(), {
     stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
     kill() { this.killed = true; }
@@ -25,19 +22,31 @@ function scenario(t, focusAfterScan = true) {
       assert.equal(options.windowsHide, true);
       return child;
     },
-    update: (state, count, marker) => updates.push({state, count, marker})
+    update: (state, count, marker, detail) => updates.push({state, count, marker, detail})
   });
   t.after(stop);
   const done = new Promise(resolve => {
     child.stdin.on('data', chunk => {
       const request = chunk.toString().trim();
       sent.push(request);
-      if (request === 'confirm') child.stdout.write('invoked\n');
+      if (request === 'confirm') {
+        child.stdout.write('attempting\n');
+        if (invokeFails) {
+          child.stderr.write('0x80040201\n');
+          child.emit('close', 1);
+          resolve();
+        } else {
+          child.stdout.write('invoked\n');
+        }
+      }
+      if (request === 'cancel') {
+        child.stdout.write('changed\n');
+        resolve();
+      }
       if (request === 'scan') {
         scans++;
         if (scans <= 3) child.stdout.write('candidate\n');
         else { stop(); resolve(); }
-        if (!focusAfterScan) resolve();
       }
     });
   });
@@ -55,21 +64,20 @@ test('連續三張確認卡片各送一次核准，OFF 結束輔助程式', asyn
 });
 
 test('掃描後切換視窗，保留人工核准', async t => {
-  const {child, sent, done} = scenario(t, false);
+  const {child, sent, updates, done} = scenario(t, {focusAfterScan: false});
   await done;
-  assert.deepEqual(sent, ['scan']);
-  assert.equal(child.killed, true);
+  assert.deepEqual(sent, ['scan', 'cancel']);
+  assert.equal(updates.at(-1).state, 'changed');
+  assert.match(updates.at(-1).marker, /^CAA-/);
+  assert.equal(child.killed, undefined);
 });
 
-test('移除舊版規則並保留修改過的規則', async t => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'copilot-legacy-'));
-  t.after(() => fs.rm(directory, {recursive:true,force:true}));
-  const group = 'chat.tools.terminal.autoApprove';
-  const record = path.join(directory, 'managed-rules.json');
-  await fs.writeFile(record, JSON.stringify([{group, keys:['old','changed','readme']}]));
-  let settings = {old:true, changed:false, readme:{approve:true,matchCommandLine:true}, own:true};
-  const config = {inspect: () => ({globalValue:settings}), update: async (_, value) => {settings = value;}};
-  await removeLegacyRules(directory, config, 1);
-  assert.deepEqual(settings, {changed:false,own:true});
-  await assert.rejects(fs.access(record), {code:'ENOENT'});
+test('Invoke 結果不明時保留操作階段和 HRESULT，停止且不重送', async t => {
+  const {child, sent, updates, done} = scenario(t, {invokeFails: true});
+  await done;
+  assert.deepEqual(sent, ['scan', 'confirm']);
+  assert.equal(child.killed, true);
+  assert.equal(updates.at(-1).count, 0);
+  assert.equal(updates.at(-1).state, 'error');
+  assert.match(updates.at(-1).detail, /^A03 .*0x80040201$/);
 });

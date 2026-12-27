@@ -3,8 +3,13 @@ const {createInterface} = require('node:readline');
 const {randomBytes} = require('node:crypto');
 const path = require('node:path');
 
-const scanResults = new Set(['candidate', 'background', 'marker', 'idle', 'manual', 'duplicate', 'changed']);
-const confirmResults = new Set(['invoked', 'manual', 'changed']);
+const scanResults = new Set([
+  'background', 'window-owner', 'window-tree', 'window-marker',
+  'card-none', 'card-multiple', 'card-title', 'card-restricted', 'card-size', 'card-scope',
+  'button-missing', 'button-disabled', 'candidate', 'duplicate', 'changed'
+]);
+const confirmResults = new Set(['attempting', 'button-pattern', 'changed']);
+const stages = {starting: 'S01 啟動', scan: '視窗／卡片掃描', confirm: 'A02 按鈕重驗', invoke: 'A03 按鈕操作'};
 
 function watch({allowed, focused, update, launch = spawn, interval = 750}) {
   const marker = 'CAA-' + randomBytes(12).toString('hex');
@@ -24,9 +29,13 @@ function watch({allowed, focused, update, launch = spawn, interval = 750}) {
     update(reason, count, undefined, detail);
   }
 
+  function fail(detail) {
+    stop('error', (stages[phase] || 'S02 等待掃描') + '｜' + detail);
+  }
+
   function setDeadline() {
     clearTimeout(deadline);
-    deadline = setTimeout(() => stop('error', 'Windows 輔助程式沒有回應。'), 10000);
+    deadline = setTimeout(() => fail('Windows 輔助程式沒有回應。'), 10000);
   }
 
   function report(state) {
@@ -37,7 +46,13 @@ function watch({allowed, focused, update, launch = spawn, interval = 750}) {
     if (phase === 'stopped') return;
     if (!allowed()) return stop('off');
     if (!focused()) {
-      if (request === 'confirm') return stop('off');
+      if (request === 'confirm') {
+        phase = 'confirm';
+        setDeadline();
+        child.stdin.write('cancel\n');
+        return;
+      }
+      phase = 'waiting';
       report('background');
       timer = setTimeout(() => send('scan'), interval);
       return;
@@ -54,13 +69,13 @@ function watch({allowed, focused, update, launch = spawn, interval = 750}) {
   });
   child.on('close', code => {
     const hresult = errorCode.trim();
-    stop('error', 'Windows 輔助程式已結束' + (Number.isInteger(code) ? '（代碼 ' + code + '）' : '') +
+    fail('Windows 輔助程式已結束' + (Number.isInteger(code) ? '（代碼 ' + code + '）' : '') +
       (/^0x[A-F0-9]{8}$/.test(hresult) ? ' ' + hresult : ''));
   });
   for (const stream of [child, child.stdin, child.stdout, child.stderr]) {
     stream.on('error', error => {
       const code = 'code' in error ? error.code : '';
-      stop('error', '無法執行 Windows 輔助程式' + (['EACCES', 'EPERM', 'ENOENT', 'EPIPE'].includes(String(code)) ? '（' + code + '）' : '') + '。');
+      fail('無法與 Windows 輔助程式通訊' + (['EACCES', 'EPERM', 'ENOENT', 'EPIPE'].includes(String(code)) ? '（' + code + '）' : '') + '。');
     });
   }
 
@@ -68,9 +83,19 @@ function watch({allowed, focused, update, launch = spawn, interval = 750}) {
     if (phase === 'stopped') return;
     clearTimeout(deadline);
     const valid = (phase === 'starting' && result === 'ready') ||
-      (phase === 'scan' && scanResults.has(result)) || (phase === 'confirm' && confirmResults.has(result));
-    if (!valid) return stop('error', 'Windows 輔助程式回覆格式錯誤。');
-    if (result === 'candidate') return send('confirm');
+      (phase === 'scan' && scanResults.has(result)) || (phase === 'confirm' && confirmResults.has(result)) ||
+      (phase === 'invoke' && (result === 'invoked' || result === 'changed'));
+    if (!valid) return fail('Windows 輔助程式回覆格式錯誤。');
+    if (result === 'candidate') {
+      report(result);
+      return send('confirm');
+    }
+    if (result === 'attempting') {
+      phase = 'invoke';
+      report(result);
+      setDeadline();
+      return;
+    }
     if (result === 'invoked') count++;
     phase = 'waiting';
     report(result);

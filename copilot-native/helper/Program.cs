@@ -10,11 +10,14 @@ using System.Windows.Automation;
 internal sealed class Program
 {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out int pid);
 
     readonly Condition anchor;
     IntPtr window;
     readonly HashSet<string> invoked = new HashSet<string>();
-    static readonly Condition GroupName = new OrCondition(Card.Groups.Select(name => Named(name)).ToArray());
+    static readonly Condition CardRoots = new OrCondition(Card.Carousels.Select(name => Named(name))
+        .Concat(new[] { new PropertyCondition(AutomationElement.IsKeyboardFocusableProperty, true) }).ToArray());
+    static readonly Condition ButtonType = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button);
     static Condition Named(string name) => new PropertyCondition(AutomationElement.NameProperty, name);
 
     sealed class Candidate
@@ -25,7 +28,10 @@ internal sealed class Program
         public string[] Names;
     }
 
-    Program(string label) { anchor = Named(label); }
+    Program(string label)
+    {
+        anchor = new AndCondition(Named(label), ButtonType);
+    }
 
     [MTAThread]
     static int Main(string[] args)
@@ -48,7 +54,7 @@ internal sealed class Program
         {
             Candidate first;
             string state = TryRead(out first);
-            if (state == "idle") invoked.Clear();
+            if (state == "card-none") invoked.Clear();
             if (first == null || invoked.Contains(first.Id))
             {
                 Console.WriteLine(first == null ? state : "duplicate");
@@ -56,32 +62,45 @@ internal sealed class Program
             }
 
             Console.WriteLine("candidate");
-            if (Console.ReadLine() != "confirm") return;
+            switch (Console.ReadLine())
+            {
+                case "confirm":
+                    Console.WriteLine(Confirm(first));
+                    break;
+                case "cancel":
+                    Console.WriteLine("changed");
+                    break;
+                default:
+                    return;
+            }
+        }
+    }
+
+    string Confirm(Candidate first)
+    {
+        try
+        {
             Candidate current;
             TryRead(out current);
             if (current == null || first.Window != current.Window || first.Id != current.Id ||
-                !first.Names.SequenceEqual(current.Names))
-            {
-                Console.WriteLine("changed");
-                continue;
-            }
+                !first.Names.SequenceEqual(current.Names)) return "changed";
 
             object pattern;
-            if (!current.Button.TryGetCurrentPattern(InvokePattern.Pattern, out pattern))
-            {
-                Console.WriteLine("manual");
-                continue;
-            }
+            if (!current.Button.TryGetCurrentPattern(InvokePattern.Pattern, out pattern)) return "button-pattern";
             var properties = current.Button.Current;
-            if (!properties.IsEnabled || properties.IsOffscreen || !Card.IsOnce((properties.Name ?? "").Trim()) ||
-                GetForegroundWindow() != current.Window)
-            {
-                Console.WriteLine("changed");
-                continue;
-            }
+            if (properties.ControlType != ControlType.Button || !properties.IsEnabled || properties.IsOffscreen ||
+                !Card.IsOnce(properties.Name ?? "") || GetForegroundWindow() != current.Window) return "changed";
+
+            // Mark the attempt before Invoke. Even a provider error can arrive after the UI acted.
+            Console.WriteLine("attempting");
+            if (GetForegroundWindow() != current.Window) return "changed";
             invoked.Add(current.Id);
             ((InvokePattern)pattern).Invoke();
-            Console.WriteLine("invoked");
+            return "invoked";
+        }
+        catch (ElementNotAvailableException) when (!invoked.Contains(first.Id))
+        {
+            return "changed";
         }
     }
 
@@ -97,23 +116,55 @@ internal sealed class Program
         candidate = null;
         var foreground = GetForegroundWindow();
         if (foreground == IntPtr.Zero || (window != IntPtr.Zero && window != foreground)) return "background";
-        var root = AutomationElement.FromHandle(foreground);
-        if (root == null || root.Current.IsOffscreen) return "background";
-        using (var process = Process.GetProcessById(root.Current.ProcessId))
+        int pid;
+        if (GetWindowThreadProcessId(foreground, out pid) == 0) return "window-owner";
+        using (var process = Process.GetProcessById(pid))
         {
-            if (process.ProcessName != "Code" && process.ProcessName != "Code - Insiders") return "background";
+            if (process.ProcessName != "Code" && process.ProcessName != "Code - Insiders") return "window-owner";
         }
+        var root = AutomationElement.FromHandle(foreground);
+        if (root == null || root.Current.IsOffscreen) return "window-tree";
         var marker = root.FindFirst(TreeScope.Descendants, anchor);
-        if (marker == null || marker.Current.IsOffscreen) return "marker";
+        if (marker == null || marker.Current.IsOffscreen) return "window-marker";
+        var workbench = WorkbenchDocument(marker, root);
+        if (workbench == null) return "window-tree";
         window = foreground;
 
-        var groups = root.FindAll(TreeScope.Descendants, GroupName).Cast<AutomationElement>()
-            .Where(element => !element.Current.IsOffscreen && element.Current.ControlType == ControlType.Group)
-            .ToArray();
-        if (groups.Length == 0) return "idle";
-        if (groups.Length != 1 || !BelongsToWorkbench(groups[0], root)) return "manual";
-        var subtree = groups[0].FindAll(TreeScope.Descendants, Condition.TrueCondition);
-        if (subtree.Count > 600) return "manual";
+        AutomationElement carousel = null, dialog = null;
+        string dialogName = null;
+        foreach (AutomationElement element in root.FindAll(TreeScope.Descendants, CardRoots))
+        {
+            var properties = element.Current;
+            if (properties.IsOffscreen) continue;
+            var type = properties.ControlType;
+            if (type != ControlType.Group && type != ControlType.Pane && type != ControlType.Custom) continue;
+            var name = (properties.Name ?? "").Trim();
+            bool isCarousel = Card.Carousels.Contains(name);
+            if (!isCarousel && !Card.IsDialog(name)) continue;
+            var document = WorkbenchDocument(element, root);
+            if (document == null || !Automation.Compare(document, workbench)) continue;
+            if (isCarousel)
+            {
+                if (carousel != null) return "card-multiple";
+                carousel = element;
+            }
+            else
+            {
+                if (dialog != null) return "card-multiple";
+                dialog = element;
+                dialogName = name;
+            }
+        }
+        if (carousel == null && dialog == null) return "card-none";
+        if (carousel != null && dialog != null)
+        {
+            if (!IsDescendant(dialog, carousel)) return "card-multiple";
+            if (carousel.FindAll(TreeScope.Descendants, ButtonType).Cast<AutomationElement>()
+                .Any(control => !control.Current.IsOffscreen && Card.IsBatch(control.Current.Name ?? ""))) return "card-multiple";
+        }
+        var cardRoot = dialog ?? carousel;
+        var subtree = cardRoot.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+        if (subtree.Count > 600) return "card-size";
 
         var nodes = new List<CardNode>();
         var elements = new List<AutomationElement>();
@@ -129,30 +180,38 @@ internal sealed class Program
         }
 
         int index;
-        var state = Card.Choose(nodes, out index);
+        var state = Card.Choose(dialogName, nodes, out index);
         if (index == -1) return state;
         var button = elements[index];
-        var groupId = groups[0].GetRuntimeId();
+        var groupId = cardRoot.GetRuntimeId();
         var buttonId = button.GetRuntimeId();
-        if (groupId == null || buttonId == null) return "manual";
+        if (groupId == null || buttonId == null) return "card-scope";
         candidate = new Candidate {
             Window = foreground, Button = button, Id = string.Join(".", groupId) + "/" + string.Join(".", buttonId),
-            Names = nodes.Select(node => node.Name).ToArray()
+            Names = new[] { dialogName }.Concat(nodes.Select(node => node.Name)).ToArray()
         };
         return state;
     }
 
-    static bool BelongsToWorkbench(AutomationElement group, AutomationElement root)
+    static AutomationElement WorkbenchDocument(AutomationElement element, AutomationElement root)
     {
-        var walker = TreeWalker.ControlViewWalker;
-        var parent = group;
-        var documents = 0;
-        for (var depth = 0; depth < 48; depth++)
+        AutomationElement document = null;
+        for (int depth = 0; depth < 64 && element != null; depth++, element = TreeWalker.RawViewWalker.GetParent(element))
         {
-            parent = walker.GetParent(parent);
-            if (parent == null) return false;
-            if (Automation.Compare(parent, root)) return true;
-            if (parent.Current.ControlType == ControlType.Document && ++documents > 1) return false;
+            if (Automation.Compare(element, root)) return document ?? root;
+            if (element.Current.ControlType != ControlType.Document) continue;
+            if (document != null) return null;
+            document = element;
+        }
+        return null;
+    }
+
+    static bool IsDescendant(AutomationElement element, AutomationElement container)
+    {
+        for (int depth = 0; depth < 64 && element != null; depth++)
+        {
+            element = TreeWalker.RawViewWalker.GetParent(element);
+            if (element != null && Automation.Compare(element, container)) return true;
         }
         return false;
     }
