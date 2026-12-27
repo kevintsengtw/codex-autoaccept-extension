@@ -89,8 +89,11 @@ function Invoke-OnceButton($Card) {
 if ($MyInvocation.InvocationName -eq '.') { return }
 $Marker = $args[0]
 if ($Marker -cnotmatch '^CAA-[0-9a-f]{24}$') { exit 2 }
+[Console]::WriteLine('uia')
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+[Console]::WriteLine('native')
 Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class CaaWindow { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); }'
+[Console]::WriteLine('init')
 $seen = [System.Collections.Generic.HashSet[string]]::new()
 [Console]::WriteLine('ready')
 while ([Console]::ReadLine() -ceq 'scan') {

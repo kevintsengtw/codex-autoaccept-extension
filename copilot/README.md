@@ -1,10 +1,14 @@
-# Copilot Auto-Accept 0.3.0 繁中測試版
+# Copilot Auto-Accept 0.3.1 繁中測試版
 
-[下載 Windows 測試版 VSIX](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.0.vsix) · [核對 SHA-256](../artifacts/SHA256SUMS)
+[下載 Windows 測試版 VSIX](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.1.vsix) · [核對 SHA-256](../artifacts/SHA256SUMS)
+
+## 遠端桌面只用滑鼠檢查
+
+安裝 0.3.1 並重新載入後，在信任的本機測試資料夾點右下角 **Copilot Auto-Accept: OFF** → **只檢查，不核准**。這個選項只載入輔助程式，沒有掃描或按下任何按鈕。若失敗，保留顯示 P01 至 P04 步驟、錯誤代碼與結束碼的對話框即可，不需開啟終端機或修改公司政策。檢查通過只代表元件能啟動。需要正式啟用時再點一次開關，選「啟用前景核准」。
 
 ## Windows 前景核准
 
-1. 若舊版顯示「規則 ON」，先從舊版選單關閉規則。升級後也可以按 F1 搜尋「管理舊版規則」移除。停用工作階段掛鉤，再從「擴充功能」→「…」→「從 VSIX 安裝」選取 0.3.0 並重新載入。
+1. 若舊版顯示「規則 ON」，先從舊版選單關閉規則。升級後也可以按 F1 搜尋「管理舊版規則」移除。停用工作階段掛鉤，再從「擴充功能」→「…」→「從 VSIX 安裝」選取 0.3.1 並重新載入。
 2. 在信任的本機測試資料夾開啟 Copilot。保持 VS Code 在前景，讓普通終端機核准卡片可見。點右下角 **Copilot Auto-Accept: OFF**，每次開啟視窗首次使用會說明風險，確認後開始。已經顯示的卡片也會處理。再點一下即可停止。
 3. 先用無副作用的測試命令，例如請 Copilot 執行 PowerShell 的 `$n = 42; Write-Output $n`。若出現「允許一次」，確認卡片消失且輸出為 42。再測試兩次並切 OFF 重試。未出現卡片的命令不能證明自動核准成功。
 
@@ -60,7 +64,7 @@ Windows 版會啟動內建 Windows PowerShell 與 UI Automation，不依賴 Node
 
 ## 測試傳統規則模式
 
-1. 在擴充功能面板的「…」選「從 VSIX 安裝…」，選取 `copilot-autoaccept-0.3.0.vsix`。適用桌面版 VS Code 1.104 以上，建議先使用 1.151.1。公司若限制安裝，請依公司流程辦理。
+1. 在擴充功能面板的「…」選「從 VSIX 安裝…」，選取 `copilot-autoaccept-0.3.1.vsix`。適用桌面版 VS Code 1.104 以上，建議先使用 1.151.1。公司若限制安裝，請依公司流程辦理。
 2. 點右下角 **Copilot OFF ｜ 規則 OFF** → **環境與公司政策診斷**。也可按 F1 搜尋 `Copilot Auto-Accept`。先比較兩台電腦的版本、工作區信任、Agent、終端機規則、工具限制與新工作階段預設權限。
 3. 選 **開啟 VS Code 原生政策診斷** 查看政策來源。較舊版本會開啟設定的 `@policy` 篩選。自製摘要僅顯示有效值，無法證實某個值由公司強制指定。原生報告可能含有帳號、公司及本機路徑，請勿直接外傳。摘要可自行另存，套件不會上傳。
 4. 在信任的本機測試資料夾開新的 **Copilot** 工作階段，選「手動權限」。請它「只執行一次 dotnet --version 並回報版本」，記下 OFF 時有沒有詢問。也可以選已安裝的 node 或 npm。避免選擇一律允許。

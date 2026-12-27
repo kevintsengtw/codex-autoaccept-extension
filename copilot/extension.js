@@ -98,7 +98,7 @@ exports.activate = context => {
   let stopCards, acknowledged=false, switching=false, cardState='off', attempts=0, marker;
   const onWindows=process.platform==='win32';
   function refresh() {
-    const label=!marker?(cardState==='off'?'OFF':'OFF · 未完成'):cardState==='marker'?'找不到視窗':['starting','ready'].includes(cardState)?'辨識中':
+    const label=!marker?(['off','tested'].includes(cardState)?'OFF':'OFF · 未完成'):cardState==='marker'?'找不到視窗':['starting','ready'].includes(cardState)?'辨識中':
       cardState==='background'?'暫停':
       ['title','disabled','buttons','restricted','multiple','scope','complex','unavailable'].includes(cardState)?'ON · 手動':
       cardState==='duplicate'?'ON · 已嘗試':'ON ('+attempts+')';
@@ -110,12 +110,20 @@ exports.activate = context => {
       (onWindows && !live ? windows.descriptions[cardState]+'。點擊切換前景核准。F1 可開啟診斷。' :
         '工作階段與既有規則獨立。數字為掛鉤決策次數。');
   }
-  function updateCards(code,n,id) {
+  function updateCards(code,n,id,detail='') {
     if(code!==cardState) record('前景核准 ｜ '+windows.descriptions[code]);
     cardState=code; attempts=n; marker=id;
     if(!id) stopCards=undefined;
     refresh();
-    if(!id && code!=='off') void vscode.window.showWarningMessage(windows.descriptions[code]);
+    if(id || code==='off' || disposed) return;
+    if(code==='tested') {
+      void vscode.window.showInformationMessage(windows.descriptions[code],{modal:true,detail:'PowerShell 與 UI Automation 已載入。要開始核准，請再次點擊狀態列。'});
+      return;
+    }
+    acknowledged=false;
+    if(detail) record(detail);
+    void vscode.window.showWarningMessage('Copilot Auto-Accept '+context.extension.packageJSON.version+' 已停止',
+      {modal:true,detail:detail || windows.descriptions[code]});
   }
   const stopForeground=()=>stopCards?.();
   async function foreground() {
@@ -127,14 +135,16 @@ exports.activate = context => {
       if(!onWindows) throw Error('前景核准需要 Windows 桌面版 VS Code。');
       const check=()=>!disposed && !live && windows.restrictions(env).length===0;
       if(!check()) throw Error(windows.restrictions(env).join('、') || '目前無法啟用。');
+      let probe=false;
       if(!acknowledged) {
         const yes='啟用前景核准';
         const choice=await vscode.window.showWarningMessage('允許自動按下本視窗終端機卡片的「允許一次」？',
-          {modal:true,detail:'包括目前與後續顯示的命令。切換聊天也會生效，可能寫檔、刪檔或傳送資料。套件無法驗證命令內容、聊天身分或所有管理政策。只有在允許自動核准且信任本視窗所有聊天時才開啟。點狀態列可停止。'},yes);
-        if(choice!==yes || !check()) return;
-        acknowledged=true;
+          {modal:true,detail:'包括目前與後續顯示的命令。切換聊天也會生效，可能寫檔、刪檔或傳送資料。套件無法驗證命令內容、聊天身分或所有管理政策。只有在允許自動核准且信任本視窗所有聊天時才開啟。點狀態列可停止。'},'只檢查，不核准',yes);
+        probe=choice==='只檢查，不核准';
+        if((!probe && choice!==yes) || !check()) return;
+        acknowledged=!probe;
       }
-      stopCards=windows.watch({allowed:check,focused:()=>vscode.window.state.focused,update:updateCards});
+      stopCards=windows.watch({probe,allowed:check,focused:()=>vscode.window.state.focused,update:updateCards});
     } finally {switching=false;}
   }
   status.name = 'Copilot Auto-Accept';

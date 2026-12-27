@@ -4,7 +4,7 @@
   "description": "非官方本機工具。Windows 前景視窗的終端機單次核准，含環境與政策診斷。",
   "publisher": "local-tools",
   "license": "MIT",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "engines": { "vscode": "^1.104.0" },
   "repository": { "type": "git", "url": "https://github.com/kevintsengtw/codex-autoaccept-extension.git", "directory": "copilot" },
   "main": "./extension.js",
@@ -40,6 +40,6 @@
   },
   "scripts": {
     "test": "node --test test/rules.test.js test/session.test.js test/windows.test.js",
-    "package": "vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.3.0.vsix"
+    "package": "vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.3.1.vsix"
   }
 }

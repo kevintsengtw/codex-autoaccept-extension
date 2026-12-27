@@ -10,12 +10,12 @@ test('PowerShell 卡片辨識、重驗及三次模擬 Invoke',()=>{
   const out=execFileSync(ps,['-NoProfile','-NonInteractive','-File',path.join(__dirname,'card.ps1')]);
   assert.match(out.toString(),/PASS/);
 });
-function fixture(t) {
+function fixture(t,probe=false) {
   const fake=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),
     stderr:new PassThrough(),kill(){this.killed=true;}});
   const events=[];
   const state={focused:true,allowed:true};
-  const stop=watch({launch:()=>fake,delay:5,focused:()=>state.focused,allowed:()=>state.allowed,
+  const stop=watch({probe,launch:()=>fake,delay:5,focused:()=>state.focused,allowed:()=>state.allowed,
     update:(...e)=>events.push(e)});
   t.after(stop);
   const send=line=>fake.stdout.write(line+'\n');
@@ -72,7 +72,7 @@ test('Windows 狀態列直接啟動及停止，首次警告取消不得啟用',a
   let accept=false,warnings=0,starts=0,stops=0;
   const window={createStatusBarItem:()=>status,createOutputChannel:()=>({appendLine:noop}),
     onDidChangeWindowState:noop,state:{focused:true},showWarningMessage:async(...args)=>{
-      warnings++; return accept?args[2]:undefined;
+      warnings++; return accept?args.at(-1):undefined;
     }};
   const mock={window,env:{},StatusBarAlignment:{Right:1},
     commands:{registerCommand:(name,cb)=>{cmds[name]=cb;}},
@@ -101,4 +101,31 @@ test('Windows 狀態列直接啟動及停止，首次警告取消不得啟用',a
   assert.match(status.text,/OFF/);
   await click(); await click();
   assert.deepEqual([starts,stops,warnings],[2,2,2]);
+});
+test('只檢查啟動，通過後不發送 scan 或 confirm',async t=>{
+  const {fake,events,send}=fixture(t,true);
+  for(const code of ['uia','native','init','ready','candidate']) send(code);
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.deepEqual(events.at(-1),['tested',0,null]);
+  assert.equal(fake.stdin.readableLength,0);
+  assert.equal(fake.killed,true);
+});
+test('啟動失敗顯示停止階段及代碼，排除路徑、指令與其他錯誤文字',t=>{
+  for(const [steps,id,stage] of [[[],'PSSecurityException','P01'],[['uia'],'TypeNotFound','P02'],
+    [['uia','native'],'CannotDefineNewType','P03'],[['uia','native','init'],'InvalidOperationException','P04']]){
+    const {fake,events,send}=fixture(t,true);
+    steps.forEach(send);
+    fake.stderr.write(Buffer.from('secret-folder '+id+' private-command','utf16le'));
+    fake.emit('close',1);
+    const detail=events.at(-1)[3];
+    assert.ok(detail.includes(stage)&&detail.includes(id)&&detail.includes('結束碼 ｜ 1'));
+    assert.doesNotMatch(detail,/secret-folder|private-command/);
+    assert.equal(fake.stdin.readableLength,0);
+  }
+});
+test('啟動失敗且沒有結束碼時可識別找不到 PowerShell',t=>{
+  const {fake,events}=fixture(t,true);
+  fake.emit('error',Object.assign(Error('private'),{code:'ENOENT'}));
+  assert.match(events.at(-1)[3],/ENOENT/);
+  assert.doesNotMatch(events.at(-1)[3],/private/);
 });
