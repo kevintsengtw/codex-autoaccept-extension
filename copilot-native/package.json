@@ -1,10 +1,10 @@
 {
   "name": "copilot-autoaccept",
   "displayName": "GitHub Copilot Auto-Accept（繁體中文）",
-  "description": "繁中版。單一開關管理 VS Code 允許的終端機查詢規則。",
+  "description": "繁中版。以單一開關處理 Windows 前景視窗中的 Copilot 終端機「允許一次」。",
   "publisher": "local-tools",
   "license": "MIT",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "engines": {
     "vscode": "^1.104.0"
   },
@@ -22,8 +22,7 @@
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": "limited",
-      "description": "限制模式僅供診斷或移除已加入的規則。"
+      "supported": false
     }
   },
   "categories": [
@@ -33,12 +32,13 @@
     "commands": [
       {
         "command": "copilotAutoAccept.toggle",
-        "title": "Copilot Auto-Accept: 切換查詢自動核准"
+        "title": "Copilot Auto-Accept: 切換終端機單次核准"
       }
     ]
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "package": "vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.3.3.vsix"
+    "package": "npm run build:helper && vsce package --no-dependencies --out ../artifacts/copilot-autoaccept-0.3.4.vsix",
+    "build:helper": "dotnet build helper/TerminalApproval.csproj --configuration Release --output bin"
   }
 }
