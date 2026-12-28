@@ -6,11 +6,14 @@ const action = 'copilotAutoAccept.toggle';
 const descriptions = {
   off: 'OFF｜點擊開啟終端機「允許一次」',
   starting: 'S01｜正在啟動 Windows 輔助程式',
-  ready: 'S02｜輔助程式已啟動，等待辨識前景視窗',
-  background: 'W01｜切回此 VS Code 視窗後繼續',
+  ready: 'S02｜輔助程式已啟動，等待綁定 VS Code 視窗',
+  background: 'W01｜請切回此 VS Code 視窗以完成綁定',
   'window-owner': 'W02｜前景視窗不屬於 VS Code',
   'window-tree': 'W03｜讀不到 VS Code 視窗的無障礙樹',
   'window-marker': 'W04｜找不到此視窗的狀態列標記，請確認狀態列可見',
+  'window-unavailable': 'W05｜原 VS Code 視窗暫時無法操作，請確認視窗已開啟且未最小化',
+  'window-refresh': 'W06｜暫時讀不到背景視窗的新卡片，等待下一次檢查',
+  bound: 'W07｜已綁定此 VS Code 視窗，切換焦點後會繼續掃描',
   'card-none': 'C01｜已辨識視窗，等待可見的 Copilot 確認卡片',
   'card-multiple': 'C02｜偵測到多個確認範圍，請人工處理',
   'card-title': 'C03｜已找到確認卡片，未辨識出一般終端機標題',
@@ -67,7 +70,7 @@ exports.activate = context => {
       if (!consented) {
         const enable = '開啟';
         const selected = await vscode.window.showWarningMessage('開啟 Copilot 終端機的「允許一次」？',
-          {modal: true, detail: '此視窗中的一般終端機確認會逐張操作「允許一次」，包括輪播顯示的卡片。點狀態列即可關閉。'},
+          {modal: true, detail: '此視窗中的一般終端機確認會逐張操作「允許一次」。切到其他視窗後仍會繼續。點狀態列即可關閉。'},
           enable);
         if (selected !== enable || !allowed()) return;
         consented = true;

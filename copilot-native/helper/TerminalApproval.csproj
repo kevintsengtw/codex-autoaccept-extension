@@ -3,13 +3,21 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>CopilotTerminalApproval</AssemblyName>
-    <Version>0.3.7</Version>
+    <Version>0.3.8</Version>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../desktop-probe/manual/FocusPolicy.cs" Link="FocusPolicy.cs" />
+    <Compile Include="../../desktop-probe/manual/BackgroundProviderRefresh.cs" Link="BackgroundProviderRefresh.cs" />
+    <Compile Include="../../desktop-probe/manual/AccessibleRefreshScan.cs" Link="AccessibleRefreshScan.cs" />
+    <Compile Include="../../desktop-probe/manual/ScanFailure.cs" Link="ScanFailure.cs" />
+    <None Include="../../desktop-probe/manual/third-party/Interop.UIAutomationClient.LICENSE.txt" Link="Interop.UIAutomationClient.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Interop.UIAutomationClient" Version="[10.19041.0]" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+    <Reference Include="Accessibility" />
     <Reference Include="UIAutomationClient" />
     <Reference Include="UIAutomationTypes" />
     <Reference Include="WindowsBase" />

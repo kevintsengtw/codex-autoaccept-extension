@@ -1,10 +1,10 @@
 {
   "name": "copilot-autoaccept",
   "displayName": "GitHub Copilot Auto-Accept（繁體中文）",
-  "description": "繁中版。以單一開關處理 Windows 前景視窗中的 Copilot 終端機「允許一次」。",
+  "description": "繁中版。以單一開關處理所選 VS Code 視窗中的 Copilot 終端機「允許一次」。",
   "publisher": "local-tools",
   "license": "MIT",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "engines": {
     "vscode": "^1.104.0"
   },

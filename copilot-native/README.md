@@ -1,6 +1,6 @@
-# GitHub Copilot Auto-Accept 0.3.7 繁中測試版
+# GitHub Copilot Auto-Accept 0.3.8 繁中測試版
 
-**[直接下載 copilot-autoaccept-0.3.7.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.7.vsix)** · [查看 SHA-256 校驗碼](../artifacts/SHA256SUMS)
+**[直接下載 copilot-autoaccept-0.3.8.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.8.vsix)** · [查看 SHA-256 校驗碼](../artifacts/SHA256SUMS)
 
 這是 GitHub Copilot Chat 的獨立 VS Code 擴充功能。開啟後，透過 Windows UI Automation 操作目前視窗中一般終端機確認卡片的「允許一次」。辨識依據是畫面上的卡片和按鈕，啟用與停用都只在目前視窗生效。
 
@@ -12,10 +12,10 @@
 
 ## 安裝與升級
 
-1. 下載上方的 `copilot-autoaccept-0.3.7.vsix`。
+1. 下載上方的 `copilot-autoaccept-0.3.8.vsix`。
 2. 在 VS Code 開啟左側 **擴充功能**，點面板右上角的 **… → 從 VSIX 安裝…**。
-3. 選取下載的檔案。安裝完成後按 **重新載入**，並在擴充功能詳細資料中確認版本為 **0.3.7**。
-4. 點右下角的 **Copilot Auto-Accept: OFF**，然後選 **開啟**。再點一下狀態列即可停止。重新載入後預設為 OFF。
+3. 選取下載的檔案。安裝完成後按 **重新載入**，並在擴充功能詳細資料中確認版本為 **0.3.8**。
+4. 在要操作的 VS Code 視窗點右下角的 **Copilot Auto-Accept: OFF**，選 **開啟**，等輸出出現 `W07`。再點一下狀態列即可停止。重新載入後預設為 OFF。
 
 可從舊版直接升級。ON／OFF 只控制 Windows 輔助程式的執行。
 
@@ -32,11 +32,19 @@
 
 測試時等到輪播真的有多筆確認，再觀察每張一般終端機卡片是否自行收起，並逐筆核對終端機的預期輸出。輸出頻道中的每次 `A04` 都對應一次已返回的「允許一次」操作。
 
+### 切到其他視窗
+
+0.3.8 在前景完成綁定後，會持續掃描原本的 VS Code 視窗。其他應用程式、通知或覆蓋 VS Code 的工作視窗可維持焦點。輔助程式沿用 Codex Desktop 的背景無障礙資料更新方式，並在送出「允許一次」前確認 UI Automation 的自動取焦已關閉。原視窗最小化或暫時無法操作時，開關維持 ON，視窗恢復後繼續掃描。
+
+驗收時先在 VS Code 開啟 ON 並等到 `W07`，再用另一個視窗蓋住 VS Code 或保持 Windows 通知在前景。讓一般終端機卡片在這段時間出現，之後查看終端機的預期輸出，並確認原本的工作視窗在測試期間一直保有焦點。
+
 ## 公司 Windows 實測
 
 使用者回報，**0.3.7 已在公司 Windows 的繁中 VS Code 通過多筆輪播測試**。原本會停在 `C07` 的情境中，一般終端機卡片可逐張自動按下「允許一次」，終端機逐筆繼續執行。
 
 先前的 0.3.6 實測確認單張終端機卡片可以自動核准，輸出出現 `A01 → A03 → A04`。0.3.6 遇到多筆輪播時會顯示 `C07` 並等待人工處理。
+
+**0.3.8 的失焦、遮蔽與 Windows 通知情境仍待公司 Windows 實機驗收。**
 
 ## 0.3.5 的誤判與 0.3.6 修正
 
@@ -46,12 +54,15 @@
 
 ## 診斷
 
-在卡片還停著時，可以從狀態列提示或 **檢視 → 輸出 → Copilot Auto-Accept** 查看階段。重驗發現卡片消失、移到背景或無法確認卡片範圍時，會回報當時讀到的原因。
+在卡片還停著時，可以從狀態列提示或 **檢視 → 輸出 → Copilot Auto-Accept** 查看階段。
 
 | 階段 | 訊息含義 |
 | --- | --- |
 | S01／S02 | 正在啟動／輔助程式已回應。若回到 OFF，可在輸出頻道查看啟動錯誤碼。 |
-| W01–W04 | 正在辨識前景 VS Code 視窗與這個開關的狀態列標記。 |
+| W01–W04 | 正在辨識要綁定的 VS Code 視窗，或找不到該視窗的狀態列標記。 |
+| W05 | 原視窗最小化、被對話框停用或暫時無法操作，等待視窗恢復。 |
+| W06 | 正在等待背景視窗提供可讀取的無障礙資料。 |
+| W07 | 已綁定此 VS Code 視窗，切換焦點後會繼續掃描。 |
 | C01 | 視窗已辨識，這次掃描沒找到可見的確認卡片。 |
 | C02 | 掃描找到多個確認範圍，交由人工處理。 |
 | C03–C06 | 已找到確認卡片，標題、額外權限、範圍或控制項識別碼需要人工確認。 |
@@ -65,4 +76,4 @@
 
 本目錄包含擴充功能與測試，`helper/` 內是 Windows 輔助程式的 C# 原始碼。使用 .NET SDK 和 VSCE 執行 `npm run package` 可在 `artifacts/` 重建安裝檔。可用 `npm test` 及 `dotnet run --project test/CardTests.csproj` 執行輔助程式通訊和卡片辨識測試。
 
-自動化測試涵蓋繁中與英文的單張卡片、輪播中的連續核准、其他工具保留人工操作、重驗時卡片變動、視窗切換和 Invoke 失敗。
+自動化測試涵蓋繁中與英文的單張卡片、輪播中的連續核准、綁定後切換焦點、原視窗暫時無法操作，以及 Invoke 失敗。

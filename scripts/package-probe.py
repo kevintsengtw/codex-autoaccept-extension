@@ -36,6 +36,7 @@ files = {
     "source/manual/BackgroundPolicy.cs": probe / "manual/BackgroundPolicy.cs",
     "source/manual/BackgroundProviderRefresh.cs": probe / "manual/BackgroundProviderRefresh.cs",
     "source/manual/NodeScanBudget.cs": probe / "manual/NodeScanBudget.cs",
+    "source/manual/ScanFailure.cs": probe / "manual/ScanFailure.cs",
     "source/manual/CompleteTreeScan.cs": probe / "manual/CompleteTreeScan.cs",
     "source/manual/AutoScanCycle.cs": probe / "manual/AutoScanCycle.cs",
     "source/manual/AccessibleRefreshScan.cs": probe / "manual/AccessibleRefreshScan.cs",

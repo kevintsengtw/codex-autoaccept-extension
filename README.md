@@ -13,6 +13,7 @@
 | 成品 | 版本 | 用途 |
 | --- | --- | --- |
 | [codex-autoaccept-0.1.8.vsix](artifacts/codex-autoaccept-0.1.8.vsix) | 0.1.8 | VS Code 擴充套件 |
+| [copilot-autoaccept-0.3.8.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.8.vsix) | 0.3.8 | [獨立 Copilot 擴充功能](copilot-native/README.md)，持續掃描已綁定的背景 VS Code 視窗，逐張操作「允許一次」。公司 Windows 背景實機驗收待確認。 |
 | [copilot-autoaccept-0.3.7.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.7.vsix) | 0.3.7 | [獨立 Copilot 擴充功能](copilot-native/README.md)，公司 Windows 繁中 VS Code 實測通過多筆輪播中一般終端機卡片的逐張核准。 |
 | [copilot-autoaccept-0.3.6.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.6.vsix) | 0.3.6 | [獨立 Copilot 擴充功能](copilot-native/README.md)，公司 Windows 繁中 VS Code 實測可自動核准單張終端機卡片。多筆確認會顯示 `C07` 並等待人工處理。 |
 | [copilot-autoaccept-0.3.5.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.5.vsix) | 0.3.5 | 公司繁中 VS Code 實測可啟動輔助程式並辨識視窗，單筆卡片仍曾顯示 `C02`。 |

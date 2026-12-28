@@ -5,6 +5,7 @@
     <Compile Include="../shared/ScanMetrics.cs" />
     <Compile Include="../manual/AutoGate.cs" />
     <Compile Include="../manual/NodeScanBudget.cs" />
+    <Compile Include="../manual/ScanFailure.cs" />
     <Compile Include="../manual/CompleteTreeScan.cs" />
     <Compile Include="../manual/AutoScanCycle.cs" />
     <Compile Include="../manual/AccessibleRefreshScan.cs" />
