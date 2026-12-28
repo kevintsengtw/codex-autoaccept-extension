@@ -5,7 +5,7 @@ const {PassThrough} = require('node:stream');
 const test = require('node:test');
 const {watch} = require('../windows');
 
-function scenario(t, {focusAfterScan = true, invokeFails = false} = {}) {
+function scenario(t, {focusAfterScan = true, invokeFails = false, recheckResult} = {}) {
   const child = Object.assign(new EventEmitter(), {
     stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
     kill() { this.killed = true; }
@@ -30,6 +30,11 @@ function scenario(t, {focusAfterScan = true, invokeFails = false} = {}) {
       const request = chunk.toString().trim();
       sent.push(request);
       if (request === 'confirm') {
+        if (recheckResult) {
+          child.stdout.write(recheckResult + '\n');
+          resolve();
+          return;
+        }
         child.stdout.write('attempting\n');
         if (invokeFails) {
           child.stderr.write('0x80040201\n');
@@ -40,7 +45,7 @@ function scenario(t, {focusAfterScan = true, invokeFails = false} = {}) {
         }
       }
       if (request === 'cancel') {
-        child.stdout.write('changed\n');
+        child.stdout.write('background\n');
         resolve();
       }
       if (request === 'scan') {
@@ -67,7 +72,17 @@ test('掃描後切換視窗，保留人工核准', async t => {
   const {child, sent, updates, done} = scenario(t, {focusAfterScan: false});
   await done;
   assert.deepEqual(sent, ['scan', 'cancel']);
-  assert.equal(updates.at(-1).state, 'changed');
+  assert.equal(updates.at(-1).state, 'background');
+  assert.match(updates.at(-1).marker, /^CAA-/);
+  assert.equal(child.killed, undefined);
+});
+
+test('重驗時卡片已進入多筆輪播，回報批次原因且保持 ON', async t => {
+  const {child, sent, updates, done} = scenario(t, {recheckResult: 'card-batch'});
+  await done;
+  assert.deepEqual(sent, ['scan', 'confirm']);
+  assert.equal(updates.at(-1).state, 'card-batch');
+  assert.equal(updates.at(-1).count, 0);
   assert.match(updates.at(-1).marker, /^CAA-/);
   assert.equal(child.killed, undefined);
 });

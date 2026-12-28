@@ -3,12 +3,12 @@ const {createInterface} = require('node:readline');
 const {randomBytes} = require('node:crypto');
 const path = require('node:path');
 
-const scanResults = new Set([
+const readResults = new Set([
   'background', 'window-owner', 'window-tree', 'window-marker',
-  'card-none', 'card-multiple', 'card-title', 'card-restricted', 'card-size', 'card-scope',
-  'button-missing', 'button-disabled', 'candidate', 'duplicate', 'changed'
+  'card-none', 'card-multiple', 'card-title', 'card-restricted', 'card-size', 'card-scope', 'card-batch',
+  'button-missing', 'button-disabled', 'changed'
 ]);
-const confirmResults = new Set(['attempting', 'button-pattern', 'changed']);
+const confirmResults = new Set(['attempting', 'button-pattern']);
 const stages = {starting: 'S01 啟動', scan: '視窗／卡片掃描', confirm: 'A02 按鈕重驗', invoke: 'A03 按鈕操作'};
 
 function watch({allowed, focused, update, launch = spawn, interval = 750}) {
@@ -83,7 +83,8 @@ function watch({allowed, focused, update, launch = spawn, interval = 750}) {
     if (phase === 'stopped') return;
     clearTimeout(deadline);
     const valid = (phase === 'starting' && result === 'ready') ||
-      (phase === 'scan' && scanResults.has(result)) || (phase === 'confirm' && confirmResults.has(result)) ||
+      (phase === 'scan' && (readResults.has(result) || result === 'candidate' || result === 'duplicate')) ||
+      (phase === 'confirm' && (readResults.has(result) || confirmResults.has(result))) ||
       (phase === 'invoke' && (result === 'invoked' || result === 'changed'));
     if (!valid) return fail('Windows 輔助程式回覆格式錯誤。');
     if (result === 'candidate') {

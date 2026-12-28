@@ -26,9 +26,10 @@ internal static class Card
         "跳過", "略過", "Skip", "繼續而不執行此工具", "繼續執行而不執行此命令",
         "Proceed without running this tool", "Proceed without executing this command"
     };
-    static readonly string[] Batch = {
-        "全部允許", "全部跳過", "全部略過", "上一個", "下一個", "上一步", "下一步",
-        "Allow All", "Skip All", "Previous", "Next", "Previous confirmation", "Next confirmation"
+    // The carousel's close button can be named "Skip All" even when it has one item.
+    static readonly string[] MultiCardControls = {
+        "全部允許", "上一個", "下一個", "上一步", "下一步",
+        "Allow All", "Previous", "Next", "Previous confirmation", "Next confirmation"
     };
     static readonly Regex Restricted = new Regex(
         @"^(?:沙箱不足|不受限制的網路存取|在沙箱外執行|組織要求|需要系統管理權限|權限提升|Sandbox insufficient|Unrestricted network access|Run (?:in terminal )?outside the sandbox|Organization requires|Administrator approval|Elevation required)(?:\b|[:：?？]|$)",
@@ -36,7 +37,8 @@ internal static class Card
 
     static string ButtonLabel(string name) => Shortcut.Replace(name.Trim(), "");
     internal static bool IsDialog(string name) => Dialog.IsMatch(name);
-    internal static bool IsBatch(string name) => Batch.Contains(ButtonLabel(name), StringComparer.OrdinalIgnoreCase);
+    internal static bool SignalsMultipleCards(string name) =>
+        MultiCardControls.Contains(ButtonLabel(name), StringComparer.OrdinalIgnoreCase);
     internal static bool IsOnce(string name)
     {
         string label = ButtonLabel(name);
@@ -47,8 +49,8 @@ internal static class Card
     {
         buttonIndex = -1;
         var buttons = Enumerable.Range(0, nodes.Count).Where(index => nodes[index].Button).ToArray();
-        if (buttons.Any(index => IsBatch(nodes[index].Name)))
-            return "card-multiple";
+        if (buttons.Any(index => SignalsMultipleCards(nodes[index].Name)))
+            return "card-batch";
         string title = dialog == null ? null : Dialog.Replace(dialog, "");
         var texts = nodes.Where(node => !node.Button && !IsDialog(node.Name));
         if ((title != null && Restricted.IsMatch(title)) || texts.Any(node => Restricted.IsMatch(node.Name)))

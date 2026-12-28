@@ -13,7 +13,8 @@
 | 成品 | 版本 | 用途 |
 | --- | --- | --- |
 | [codex-autoaccept-0.1.8.vsix](artifacts/codex-autoaccept-0.1.8.vsix) | 0.1.8 | VS Code 擴充套件 |
-| [copilot-autoaccept-0.3.5.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.5.vsix) | 0.3.5 | [獨立 Copilot 擴充功能](copilot-native/README.md)，單一開關操作 Windows 前景終端機卡片的「允許一次」。公司 Windows 實機驗收待確認。 |
+| [copilot-autoaccept-0.3.6.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.6.vsix) | 0.3.6 | [獨立 Copilot 擴充功能](copilot-native/README.md)，修正單筆終端機卡片誤判為多筆確認。公司 Windows 實機驗收待確認。 |
+| [copilot-autoaccept-0.3.5.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.5.vsix) | 0.3.5 | 公司繁中 VS Code 實測可啟動輔助程式並辨識視窗，單筆卡片仍曾顯示 `C02`。 |
 | [copilot-autoaccept-0.3.4.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.4.vsix) | 0.3.4 | 舊版 Windows UI Automation 測試版。公司繁中 VS Code 實測仍須手動按「允許一次」。 |
 | [copilot-autoaccept-0.3.3.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.3.vsix) | 0.3.3 | [README 查詢規則版](https://github.com/kevintsengtw/codex-autoaccept-extension/blob/40bfb55/copilot-native/README.md)，新增部分 PowerShell foreach 與管線的整行比對。升級時點「舊規則」再點 OFF 開啟。仍受 VS Code 核准政策限制。 |
 | [copilot-autoaccept-0.3.2.vsix](https://github.com/kevintsengtw/codex-autoaccept-extension/raw/refs/heads/main/artifacts/copilot-autoaccept-0.3.2.vsix) | 0.3.2 | [查詢規則版](https://github.com/kevintsengtw/codex-autoaccept-extension/blob/4e1e2e9/copilot-native/README.md)，單一開關，需 VS Code 允許終端機規則。取代 0.3.1，不含 PowerShell 輔助程式，不會代按「允許一次」。 |

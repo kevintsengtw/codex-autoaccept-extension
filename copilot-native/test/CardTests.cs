@@ -19,8 +19,8 @@ Check("candidate", Text("Run in terminal: List changes"), Text("& $tool list --p
 Check("button-missing", terminal, once, once, skip);
 Check("button-disabled", terminal, Button("允許一次", false), skip);
 Check("button-missing", terminal, Button("允許至工作階段結束"), skip);
-Check("card-multiple", terminal, once, skip, Button("下一步"));
-Check("card-multiple", terminal, once, skip, Button("全部允許"));
+Check("card-batch", terminal, once, skip, Button("下一步"));
+Check("card-batch", terminal, once, skip, Button("全部允許"));
 Check("card-restricted", terminal, Text("在沙箱外執行"), once, skip);
 Check("card-title", Text("Run external tool: Read URL"), once, skip);
 Check("candidate", terminal, Button("允許一次 (Ctrl+Enter)"), Button("繼續而不執行此工具 (Ctrl+Alt+Enter)"));
@@ -33,4 +33,11 @@ CheckCard("card-title", "Chat Confirmation Dialog Run external tool: Read URL", 
 CheckCard("card-restricted", "Chat Confirmation Dialog Run in terminal outside the sandbox: Test", terminal, once, skip);
 Check("button-missing", terminal, Button("允許一次 (此工作階段)"), skip);
 Check("candidate", terminal, Text("Write-Output 'sandbox test'"), once, skip);
-Console.WriteLine("17 tests passed");
+
+// VS Code 1.151.1 labels the carousel's X as Skip All before adding any items.
+Check("candidate", Button("全部略過"), terminal, once, skip);
+Check("candidate", Button("Skip All"), Text("Run in terminal?"), Button("Allow Once"), Button("Skip"));
+Check("button-missing", Button("全部略過"), terminal, once);
+Check("card-batch", Button("全部略過"), Button("全部允許"), terminal, once, skip);
+Check("card-batch", Button("Skip All"), Button("Previous"), Text("Run in terminal?"), Button("Allow Once"), Button("Skip"));
+Console.WriteLine("22 tests passed");

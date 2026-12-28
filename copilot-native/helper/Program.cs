@@ -68,7 +68,7 @@ internal sealed class Program
                     Console.WriteLine(Confirm(first));
                     break;
                 case "cancel":
-                    Console.WriteLine("changed");
+                    Console.WriteLine("background");
                     break;
                 default:
                     return;
@@ -81,8 +81,9 @@ internal sealed class Program
         try
         {
             Candidate current;
-            TryRead(out current);
-            if (current == null || first.Window != current.Window || first.Id != current.Id ||
+            var state = TryRead(out current);
+            if (current == null) return state;
+            if (first.Window != current.Window || first.Id != current.Id ||
                 !first.Names.SequenceEqual(current.Names)) return "changed";
 
             object pattern;
@@ -160,7 +161,7 @@ internal sealed class Program
         {
             if (!IsDescendant(dialog, carousel)) return "card-multiple";
             if (carousel.FindAll(TreeScope.Descendants, ButtonType).Cast<AutomationElement>()
-                .Any(control => !control.Current.IsOffscreen && Card.IsBatch(control.Current.Name ?? ""))) return "card-multiple";
+                .Any(control => !control.Current.IsOffscreen && Card.SignalsMultipleCards(control.Current.Name ?? ""))) return "card-batch";
         }
         var cardRoot = dialog ?? carousel;
         var subtree = cardRoot.FindAll(TreeScope.Descendants, Condition.TrueCondition);
