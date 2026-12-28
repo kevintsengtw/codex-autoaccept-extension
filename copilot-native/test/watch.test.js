@@ -5,7 +5,10 @@ const {PassThrough} = require('node:stream');
 const test = require('node:test');
 const {watch} = require('../windows');
 
-function scenario(t, {focusAfterScan = true, invokeFails = false, recheckResult} = {}) {
+function scenario(t, {
+  focusAfterScan = true, invokeFails = false, recheckResult,
+  scanResponses = ['candidate', 'candidate', 'candidate']
+} = {}) {
   const child = Object.assign(new EventEmitter(), {
     stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
     kill() { this.killed = true; }
@@ -49,8 +52,8 @@ function scenario(t, {focusAfterScan = true, invokeFails = false, recheckResult}
         resolve();
       }
       if (request === 'scan') {
-        scans++;
-        if (scans <= 3) child.stdout.write('candidate\n');
+        const response = scanResponses[scans++];
+        if (response) child.stdout.write(response + '\n');
         else { stop(); resolve(); }
       }
     });
@@ -68,6 +71,18 @@ test('連續三張確認卡片各送一次核准，OFF 結束輔助程式', asyn
   assert.equal(child.killed, true);
 });
 
+test('逐張檢查輪播，已送出的卡片與其他工具維持原本狀態', async t => {
+  const {sent, updates, done} = scenario(t, {
+    scanResponses: ['candidate', 'duplicate', 'candidate', 'card-title', 'candidate', 'card-none']
+  });
+  await done;
+  assert.deepEqual(sent, [
+    'scan', 'confirm', 'scan', 'scan', 'confirm', 'scan', 'scan', 'confirm', 'scan', 'scan'
+  ]);
+  assert.deepEqual(updates.filter(update => update.state === 'invoked').map(update => update.count), [1, 2, 3]);
+  assert.ok(updates.some(update => update.state === 'card-title' && update.count === 2));
+});
+
 test('掃描後切換視窗，保留人工核准', async t => {
   const {child, sent, updates, done} = scenario(t, {focusAfterScan: false});
   await done;
@@ -77,7 +92,7 @@ test('掃描後切換視窗，保留人工核准', async t => {
   assert.equal(child.killed, undefined);
 });
 
-test('重驗時卡片已進入多筆輪播，回報批次原因且保持 ON', async t => {
+test('重驗時批次控制項出現在卡片範圍內，回報原因且保持 ON', async t => {
   const {child, sent, updates, done} = scenario(t, {recheckResult: 'card-batch'});
   await done;
   assert.deepEqual(sent, ['scan', 'confirm']);

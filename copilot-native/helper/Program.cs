@@ -157,12 +157,7 @@ internal sealed class Program
             }
         }
         if (carousel == null && dialog == null) return "card-none";
-        if (carousel != null && dialog != null)
-        {
-            if (!IsDescendant(dialog, carousel)) return "card-multiple";
-            if (carousel.FindAll(TreeScope.Descendants, ButtonType).Cast<AutomationElement>()
-                .Any(control => !control.Current.IsOffscreen && Card.SignalsMultipleCards(control.Current.Name ?? ""))) return "card-batch";
-        }
+        if (carousel != null && dialog != null && !IsDescendant(dialog, carousel)) return "card-multiple";
         var cardRoot = dialog ?? carousel;
         var subtree = cardRoot.FindAll(TreeScope.Descendants, Condition.TrueCondition);
         if (subtree.Count > 600) return "card-size";
@@ -181,9 +176,11 @@ internal sealed class Program
         }
 
         int index;
-        var state = Card.Choose(dialogName, nodes, out index);
+        var state = Card.Choose(dialogName, dialog == null, nodes, out index);
         if (index == -1) return state;
         var button = elements[index];
+        var buttonDocument = WorkbenchDocument(button, root);
+        if (buttonDocument == null || !Automation.Compare(buttonDocument, workbench)) return "card-scope";
         var groupId = cardRoot.GetRuntimeId();
         var buttonId = button.GetRuntimeId();
         if (groupId == null || buttonId == null) return "card-scope";

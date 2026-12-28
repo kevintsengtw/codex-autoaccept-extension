@@ -37,19 +37,20 @@ internal static class Card
 
     static string ButtonLabel(string name) => Shortcut.Replace(name.Trim(), "");
     internal static bool IsDialog(string name) => Dialog.IsMatch(name);
-    internal static bool SignalsMultipleCards(string name) =>
-        MultiCardControls.Contains(ButtonLabel(name), StringComparer.OrdinalIgnoreCase);
     internal static bool IsOnce(string name)
     {
         string label = ButtonLabel(name);
         return label == "允許一次" || string.Equals(label, "Allow Once", StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static string Choose(string dialog, IReadOnlyList<CardNode> nodes, out int buttonIndex)
+    internal static string Choose(string dialog, bool isCarouselRoot, IReadOnlyList<CardNode> nodes, out int buttonIndex)
     {
         buttonIndex = -1;
         var buttons = Enumerable.Range(0, nodes.Count).Where(index => nodes[index].Button).ToArray();
-        if (buttons.Any(index => SignalsMultipleCards(nodes[index].Name)))
+        // VS Code mounts only the active card in the carousel. The surrounding controls
+        // describe the queue; the card's own Allow Once remains the only eligible action.
+        if (!isCarouselRoot && buttons.Any(index =>
+            MultiCardControls.Contains(ButtonLabel(nodes[index].Name), StringComparer.OrdinalIgnoreCase)))
             return "card-batch";
         string title = dialog == null ? null : Dialog.Replace(dialog, "");
         var texts = nodes.Where(node => !node.Button && !IsDialog(node.Name));

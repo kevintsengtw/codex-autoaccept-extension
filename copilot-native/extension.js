@@ -16,8 +16,8 @@ const descriptions = {
   'card-title': 'C03｜已找到確認卡片，未辨識出一般終端機標題',
   'card-restricted': 'C04｜此確認涉及額外權限，請人工處理',
   'card-size': 'C05｜卡片超出掃描範圍，請人工處理',
-  'card-scope': 'C06｜無法確認卡片控制項的識別碼',
-  'card-batch': 'C07｜偵測到「全部允許」或多筆確認導覽，請人工處理',
+  'card-scope': 'C06｜無法確認按鈕所屬視窗或控制項識別碼',
+  'card-batch': 'C07｜卡片範圍內含批次控制項，請人工處理',
   'button-missing': 'B01｜已找到一般終端機卡片，找不到唯一的「允許一次」或「跳過」',
   'button-disabled': 'B02｜已找到按鈕，但按鈕尚未啟用',
   'button-pattern': 'B03｜「允許一次」未提供 UI Automation Invoke',
@@ -67,7 +67,7 @@ exports.activate = context => {
       if (!consented) {
         const enable = '開啟';
         const selected = await vscode.window.showWarningMessage('開啟 Copilot 終端機的「允許一次」？',
-          {modal: true, detail: '此視窗中的一般終端機確認會自動執行，包括目前顯示與稍後出現的卡片。點狀態列即可關閉。'},
+          {modal: true, detail: '此視窗中的一般終端機確認會逐張操作「允許一次」，包括輪播顯示的卡片。點狀態列即可關閉。'},
           enable);
         if (selected !== enable || !allowed()) return;
         consented = true;
